@@ -33,8 +33,20 @@ export default function Home() {
       <Seo meta={PAGE_META["/"]} />
 
       <main>
+        {/* ---------- WGN broadcast recognition bar ---------- */}
+        <div className="bg-ink-2 border-b border-rule py-2.5">
+          <div className="max-w-[1100px] mx-auto px-6 flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-center font-type text-[0.72rem] tracking-[0.14em] uppercase">
+            <span className="text-stamp font-bold">■ AS SEEN ON WGN-TV</span>
+            <span className="text-paper">Backstory with Larry Potash</span>
+            <span className="text-rule hidden sm:inline">·</span>
+            <a href="#wgn-backstory" className="text-text-dim hover:text-stamp underline underline-offset-4 transition-colors">
+              Watch the segment trailer ↓
+            </a>
+          </div>
+        </div>
+
         {/* ---------- hero ---------- */}
-        <section className="relative py-[88px] pb-[72px]">
+        <section className="relative pt-[60px] md:pt-[76px] pb-[72px]">
           <div className="max-w-[1100px] mx-auto px-6 grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-[56px] items-center">
             <div>
               <span className="stamp mb-[26px] text-[1rem]">Declassified · Case №59-041</span>
@@ -137,7 +149,7 @@ export default function Home() {
               </div>
             </div>
             
-            <div className="relative justify-self-center">
+            <div className="relative justify-self-center flex flex-col items-center">
               <div className="bg-ink-2 border border-rule p-[26px_26px_18px] rounded-[4px] shadow-[0_30px_60px_-20px_#000c] rotate-[1.2deg]">
                 <Image 
                   src="/images/book_no_bg.webp" 
@@ -150,6 +162,15 @@ export default function Home() {
                   EXHIBIT A · <em className="text-stamp not-italic">ENTERED INTO EVIDENCE</em>
                 </div>
               </div>
+              <a
+                href="#wgn-backstory"
+                className="mt-6 inline-flex items-center gap-2.5 bg-ink-2 border border-rule hover:border-stamp rounded-[4px] px-4 py-2.5 shadow-[0_12px_28px_-10px_#000c] transition-colors group max-w-[334px]"
+              >
+                <span className="inline-block w-2 h-2 rounded-full bg-stamp shrink-0" aria-hidden="true"></span>
+                <span className="font-type text-[0.72rem] leading-snug tracking-[0.1em] uppercase text-paper-dim group-hover:text-text transition-colors text-center">
+                  The Book Featured on <strong className="text-paper font-bold">Backstory with Larry Potash</strong> <span className="text-stamp">↓</span>
+                </span>
+              </a>
             </div>
           </div>
         </section>
@@ -165,30 +186,30 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ---------- WGN Backstory Show Trailer ---------- */}
-        <section className="py-[84px] border-b border-rule bg-ink">
+        {/* ---------- WGN Backstory Segment ---------- */}
+        <section id="wgn-backstory" className="scroll-mt-20 py-[84px] border-b border-rule bg-ink">
           <div className="max-w-[1100px] mx-auto px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               <div className="lg:col-span-5 order-2 lg:order-1">
-                <span className="stamp mb-4 inline-block text-[0.78rem]">National Broadcast · WGN-TV</span>
+                <span className="stamp mb-4 inline-block text-[0.78rem]">As Seen on TV · WGN-TV</span>
                 <h2 className="font-display font-black text-[clamp(1.75rem,3.4vw,2.5rem)] leading-[1.12] my-[14px] mb-[16px] tracking-[-0.01em]">
-                  Featured on WGN&apos;s <span className="text-paper-dim">Backstory with Larry Potash</span>
+                  As Seen on <span className="text-paper-dim">Backstory with Larry Potash</span>
                 </h2>
                 <p className="text-text-dim text-[1.05rem] leading-relaxed mb-6">
-                  Catch the official show trailer from WGN Chicago&apos;s <em>Backstory with Larry Potash</em> featuring the story of Fred Pastore and <em>Confidence of The Mob</em>.
+                  Fred Pastore&apos;s true story — and the book <em>Confidence of The Mob</em> — were featured on WGN Chicago&apos;s <em>Backstory with Larry Potash</em>. Watch the official show trailer below while we await the full segment video.
                 </p>
 
                 <div className="bg-ink-2 border border-rule rounded-[6px] p-5 shadow-[0_10px_30px_-10px_#000a]">
                   <div className="flex items-center gap-2 font-type text-[0.72rem] tracking-[0.16em] text-stamp uppercase mb-2">
-                    <span className="inline-block w-2 h-2 rounded-full bg-stamp animate-pulse"></span>
-                    <span>Air Date: November 22nd</span>
+                    <span className="inline-block w-2 h-2 rounded-full bg-stamp"></span>
+                    <span>Aired November 22, 2026 · WGN Chicago</span>
                   </div>
                   <p className="text-paper text-[0.95rem] leading-snug font-medium mb-3">
-                    Our featured episode airs <strong className="text-white">November 22nd</strong> on WGN.
+                    Our featured episode aired <strong className="text-white">November 22nd</strong> on WGN — full segment video coming soon.
                   </p>
                   <p className="border-t border-rule/70 pt-3 font-type text-[0.82rem] text-text-dim leading-relaxed">
                     <span className="text-stamp font-bold mr-1.5">▶ [0:40]</span>
-                    Keep an eye out for our story right at the <strong className="text-text">40-second mark</strong> of the trailer!
+                    In the meantime, catch our story at the <strong className="text-text">40-second mark</strong> of the show trailer.
                   </p>
                 </div>
               </div>
@@ -206,11 +227,11 @@ export default function Home() {
                   ></iframe>
                 </div>
                 <div className="font-type text-[0.72rem] text-text-dim text-center mt-3 tracking-[0.14em] uppercase">
-                  EXHIBIT B · <em className="text-stamp not-italic">WGN-TV BACKSTORY WITH LARRY POTASH</em> · AIRS NOV 22
+                  EXHIBIT B · <em className="text-stamp not-italic">WGN-TV BACKSTORY WITH LARRY POTASH</em> · AIRED NOV 22, 2026
                 </div>
                 <div className="text-center mt-3">
                   <Link href="/buy-book" className="font-display font-bold text-[0.95rem] text-paper hover:text-stamp transition-colors inline-block">
-                    Don&apos;t wait for the November 22nd broadcast — <span className="text-stamp underline underline-offset-4">Order the book now →</span>
+                    Saw the segment on WGN? Read the full story behind the files — <span className="text-stamp underline underline-offset-4">Order the book now →</span>
                   </Link>
                 </div>
               </div>
