@@ -40,7 +40,7 @@ export default function Home() {
             <span className="text-paper">Backstory with Larry Potash</span>
             <span className="text-rule hidden sm:inline">·</span>
             <a href="#wgn-backstory" className="text-text-dim hover:text-stamp underline underline-offset-4 transition-colors">
-              Watch the segment trailer ↓
+              Watch the full segment ↓
             </a>
           </div>
         </div>
@@ -196,20 +196,20 @@ export default function Home() {
                   As Seen on <span className="text-paper-dim">Backstory with Larry Potash</span>
                 </h2>
                 <p className="text-text-dim text-[1.05rem] leading-relaxed mb-6">
-                  Fred Pastore&apos;s true story — and the book <em>Confidence of The Mob</em> — were featured on WGN Chicago&apos;s <em>Backstory with Larry Potash</em>. Watch the official show trailer below while we await the full segment video.
+                  Watch the full WGN Chicago broadcast segment from <em>Backstory with Larry Potash</em>, featuring the true story of IRS Agent Fred Pastore and <em>Confidence of The Mob</em>.
                 </p>
 
                 <div className="bg-ink-2 border border-rule rounded-[6px] p-5 shadow-[0_10px_30px_-10px_#000a]">
                   <div className="flex items-center gap-2 font-type text-[0.72rem] tracking-[0.16em] text-stamp uppercase mb-2">
                     <span className="inline-block w-2 h-2 rounded-full bg-stamp"></span>
-                    <span>Aired November 22, 2026 · WGN Chicago</span>
+                    <span>Now Streaming · WGN-TV Chicago</span>
                   </div>
                   <p className="text-paper text-[0.95rem] leading-snug font-medium mb-3">
-                    Our featured episode aired <strong className="text-white">November 22nd</strong> on WGN — full segment video coming soon.
+                    Our featured segment on <strong className="text-white">Backstory with Larry Potash</strong> is now live to watch in full.
                   </p>
                   <p className="border-t border-rule/70 pt-3 font-type text-[0.82rem] text-text-dim leading-relaxed">
-                    <span className="text-stamp font-bold mr-1.5">▶ [0:40]</span>
-                    In the meantime, catch our story at the <strong className="text-text">40-second mark</strong> of the show trailer.
+                    <span className="text-stamp font-bold mr-1.5">▶ FULL SEGMENT</span>
+                    Originally aired November 22, 2026 on WGN Channel 9 Chicago.
                   </p>
                 </div>
               </div>
@@ -218,8 +218,8 @@ export default function Home() {
                 <div className="relative aspect-video rounded-[6px] overflow-hidden border border-rule shadow-[0_25px_60px_-15px_#000e] bg-ink-2">
                   <iframe
                     className="absolute inset-0 w-full h-full"
-                    src="https://www.youtube.com/embed/fu7IWXKGf5Y?si=sRGX50KLCzHnJzpS"
-                    title="WGN Backstory with Larry Potash Show Trailer - Confidence of The Mob"
+                    src="https://www.youtube.com/embed/uR5W4bNnfvo?si=EWKHaFNdsiICih2x"
+                    title="WGN Backstory with Larry Potash - Confidence of The Mob Full Segment"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     referrerPolicy="strict-origin-when-cross-origin"
                     allowFullScreen
@@ -227,11 +227,11 @@ export default function Home() {
                   ></iframe>
                 </div>
                 <div className="font-type text-[0.72rem] text-text-dim text-center mt-3 tracking-[0.14em] uppercase">
-                  EXHIBIT B · <em className="text-stamp not-italic">WGN-TV BACKSTORY WITH LARRY POTASH</em> · AIRED NOV 22, 2026
+                  EXHIBIT B · <em className="text-stamp not-italic">WGN-TV BACKSTORY WITH LARRY POTASH</em> · FULL SEGMENT
                 </div>
                 <div className="text-center mt-3">
                   <Link href="/buy-book" className="font-display font-bold text-[0.95rem] text-paper hover:text-stamp transition-colors inline-block">
-                    Saw the segment on WGN? Read the full story behind the files — <span className="text-stamp underline underline-offset-4">Order the book now →</span>
+                    Watch the segment, then read the full story behind the files — <span className="text-stamp underline underline-offset-4">Order the book now →</span>
                   </Link>
                 </div>
               </div>
