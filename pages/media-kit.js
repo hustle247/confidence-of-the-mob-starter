@@ -14,18 +14,18 @@ export default function MediaKit() {
             { id: 'cover-2d', label: 'High-Res Book Cover (2D)', desc: 'Clean, front-facing JPEG/PNG', pending: false, url: 'https://drive.google.com/open?id=1xwXTBmNDtXinGrHo5t2jkwSWckZyhDfN&usp=drive_fs', thumbnail: '/images/media-kit/cover-2d.webp' },
         ],
         storyEvidence: [
-            { id: 'archival-teasers', label: 'Archival Teasers', desc: '3–5 high-quality scans of FBI/IRS files', pending: false, url: 'https://drive.google.com/open?id=1_1VDYwVXj72_Igt88u49nIsyEvNtsazD&usp=drive_fs', thumbnail: '/images/media-kit/archival-teasers.webp' },
+            { id: 'archival-teasers', label: 'Archival Teasers', desc: '3–5 high-quality scans of FBI/IRS files', pending: false, url: 'https://drive.google.com/open?id=1_1VDYwVXj72_Igt88u49nIsyEvNtsazD&usp=drive_fs', thumbnail: '/images/media-kit/archival-teasers.jpeg' },
             { id: 'crj-graphic', label: 'The "C+R=J" Graphic', desc: 'Visual formula for social media', pending: false, url: 'https://drive.google.com/open?id=18f-2S0H4R3uuExJzIa_OcUlolizMKpsf&usp=drive_fs', thumbnail: '/images/media-kit/crj-graphic.webp' },
             { id: 'podcast-trailer', label: 'Podcast Trailer/Teaser', desc: 'Short audio/video clip', pending: false, url: '/images/media-kit/episode-1.mp3', thumbnail: '/images/media-kit/podcast-trailer.webp' },
-            { id: 'event-photos', label: 'Event Photos', desc: 'Action shots from signings', pending: false, url: 'https://drive.google.com/open?id=1pJ3VPPXSiU_KKR5CwFJYy8Utk5J9G3b-&usp=drive_fs', thumbnail: '/images/media-kit/event-photos.webp' },
+            { id: 'event-photos', label: 'Event Photos', desc: 'Action shots from signings', pending: false, url: 'https://drive.google.com/drive/folders/1lb74GJ61exD-umgOXaNF3lC8KLEPaexv', thumbnail: '/images/media-kit/event-photos.jpeg' },
         ],
         editorialTools: [
-            { id: 'interview-questions', label: 'Suggested Interview Questions', desc: '5–10 pre-written questions', pending: false, url: '/Media Kit/Suggested Media Interview Questions - Confidence of The Mob.pdf', thumbnail: '/images/media-kit/interview-questions.jpg' },
-            { id: 'sample-chapter', label: 'Sample Chapter (PDF)', desc: 'Downloadable first chapter', pending: false, url: 'https://drive.google.com/open?id=1DT167b2L2_8OjbDFTFoETV1SM5TvEzrx&usp=drive_fs', thumbnail: '/images/media-kit/sample-chapter.jpg' },
-            { id: 'press-release', label: 'Press Release (Text & PDF)', desc: 'Ready for copy-paste', pending: false, url: '/Media Kit/PressRelease_July2026.pdf', thumbnail: '/images/media-kit/press-release.jpg' },
-            { id: 'fast-facts', label: 'Fast Facts / Trivia Sheet', desc: 'Bulleted list of shocking stats', pending: false, url: '/Media Kit/Fast Facts - Confidence of The Mob Media Kit.pdf', thumbnail: '/images/media-kit/fast-facts.jpg' },
-            { id: 'media-highlights', label: 'Media Highlights', desc: 'Recent press features and coverage', pending: false, url: '/Media Kit/MediaHighlights_July2026.pdf', thumbnail: '/images/media-kit/media-highlights.jpg' },
-            { id: 'one-sheet', label: 'The "One-Sheet" (PDF)', desc: 'Single-page summary', pending: false, url: 'https://drive.google.com/open?id=1DT167b2L2_8OjbDFTFoETV1SM5TvEzrx&usp=drive_fs', thumbnail: '/images/media-kit/one-sheet.jpg' },
+            { id: 'interview-questions', label: 'Suggested Interview Questions', desc: '5–10 pre-written questions', pending: false, url: 'https://drive.google.com/open?id=1jlVU3Q4DlJ4_kYifnPQNpZNPpvDhV29p', thumbnail: '/images/media-kit/interview-questions.jpg' },
+            { id: 'sample-chapter', label: 'Sample Chapter (PDF)', desc: 'Downloadable first chapter', pending: false, url: 'https://drive.google.com/open?id=1zUBbWdisRC0-4jbWNOfdnviu1bJgPofh', thumbnail: '/images/media-kit/sample-chapter.jpg' },
+            { id: 'press-release', label: 'Press Release (Text & PDF)', desc: 'Ready for copy-paste', pending: false, url: 'https://drive.google.com/open?id=1pTXXNFhG2vyXciqule0wAFYuFvGawYi8', thumbnail: '/images/media-kit/press-release.jpg' },
+            { id: 'fast-facts', label: 'Fast Facts / Trivia Sheet', desc: 'Bulleted list of shocking stats', pending: false, url: 'https://drive.google.com/open?id=1rVBGiOZfkSa-9L6ACYkshseEADpU4QaI', thumbnail: '/images/media-kit/fast-facts.jpg' },
+            { id: 'media-highlights', label: 'Media Highlights', desc: 'Recent press features and coverage', pending: false, url: 'https://drive.google.com/open?id=1o9DodvXSc_PzDShYOZIaeH8TQOQEJmVi', thumbnail: '/images/media-kit/media-highlights.jpg' },
+            { id: 'one-sheet', label: 'The "One-Sheet" (PDF)', desc: 'Single-page summary', pending: false, url: 'https://drive.google.com/file/d/1bxnCessjeny3HRElZ1uMJR2HFHQQD6V_/view', thumbnail: '/images/media-kit/one-sheet.jpg' },
         ]
     };
 
