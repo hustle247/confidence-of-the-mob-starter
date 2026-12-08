@@ -67,6 +67,7 @@ export default function MediaKit() {
                                     <p className="text-stone-500 text-xs font-mono-file uppercase tracking-widest mb-1">Publicity Contact</p>
                                     <p className="text-white font-bold">Eileen Inserra</p>
                                     <p className="text-stone-400 text-sm">Email: <a href="mailto:pr@confidenceofthemob.com" className="text-accent-red hover:underline">pr@confidenceofthemob.com</a></p>
+                                    <p className="text-stone-400 text-sm">Phone: <a href="tel:+16174669755" className="text-accent-red hover:underline">+1 617 466-9755</a></p>
                                 </div>
                                 <div className="pt-4 border-t border-stone-800/50">
                                     <p className="text-stone-500 text-xs font-mono-file uppercase tracking-widest mb-2">Social Links</p>

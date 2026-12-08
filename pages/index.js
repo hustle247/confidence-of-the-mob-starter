@@ -180,9 +180,37 @@ export default function Home() {
           <div className="max-w-[1100px] mx-auto px-6 flex gap-[12px_40px] items-center justify-center flex-wrap">
             <span className="font-type text-[0.72rem] tracking-[0.2em] text-text-dim uppercase">As featured on</span>
             <b className="font-display font-bold text-[0.95rem] text-paper-dim tracking-[0.03em]">WGN Chicago</b>
+            <b className="font-display font-bold text-[0.95rem] text-paper-dim tracking-[0.03em]">True Crime Conversations</b>
             <b className="font-display font-bold text-[0.95rem] text-paper-dim tracking-[0.03em]">Gangland Wire</b>
             <b className="font-display font-bold text-[0.95rem] text-paper-dim tracking-[0.03em]">Woburn Daily Times</b>
             <b className="font-display font-bold text-[0.95rem] text-paper-dim tracking-[0.03em]">Barnes &amp; Noble Nationwide</b>
+          </div>
+        </section>
+
+        {/* ---------- Featured Podcast Praise ---------- */}
+        <section className="bg-ink-2 border-b border-rule py-[52px] md:py-[60px]">
+          <div className="max-w-[880px] mx-auto px-6 text-center">
+            <p className="font-type text-[0.72rem] tracking-[0.2em] text-stamp uppercase mb-4">
+              ■ PRESS &amp; PODCAST PRAISE
+            </p>
+            <blockquote className="font-display font-black text-[clamp(1.65rem,3.6vw,2.55rem)] leading-[1.15] tracking-[-0.015em] text-text mb-5">
+              &ldquo;This should be a <span className="text-paper-dim">12 part HBO Series!</span>&rdquo;
+            </blockquote>
+            <cite className="font-type text-[0.78rem] tracking-[0.16em] text-paper-dim not-italic uppercase block mb-6">
+              — Gemma Bath, host of True Crime Conversations Podcast
+            </cite>
+            <a
+              href="https://www.youtube.com/watch?v=Fv5McS4IXz0"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 bg-ink border border-rule hover:border-stamp rounded-[4px] px-5 py-2.5 font-type text-[0.76rem] tracking-[0.14em] uppercase text-paper hover:text-text shadow-[0_12px_28px_-10px_#000c] transition-colors group"
+            >
+              <svg className="w-4 h-4 text-stamp shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+              </svg>
+              <span>Watch the Interview on YouTube</span>
+              <span className="text-stamp group-hover:translate-x-0.5 transition-transform">→</span>
+            </a>
           </div>
         </section>
 
