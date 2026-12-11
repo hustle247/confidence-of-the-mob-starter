@@ -104,11 +104,13 @@ export default function Layout({ children }) {
       {/* Footer */}
       <footer id="footer-newsletter" className="border-t border-rule py-11 text-center">
         <div className="max-w-[1100px] mx-auto px-6">
-          <div className={`grid grid-cols-1 ${router.pathname === '/podcast' ? 'md:grid-cols-2 max-w-[700px] mx-auto' : 'md:grid-cols-3'} gap-12 text-left mb-12`}>
-            {router.pathname !== '/podcast' && (
+          <div className={`grid grid-cols-1 ${(router.pathname === '/podcast' || router.pathname === '/newsletter') ? 'md:grid-cols-2 max-w-[700px] mx-auto' : 'md:grid-cols-3'} gap-12 text-left mb-12`}>
+            {router.pathname !== '/podcast' && router.pathname !== '/newsletter' && (
               <div>
                 <h4 className="font-display font-bold text-[1.25rem] text-text mb-2">
-                  Get the Unredacted Dossier
+                  <Link href="/newsletter" className="hover:text-stamp transition">
+                    Get the Unredacted Dossier
+                  </Link>
                 </h4>
                 <p className="text-sm text-text-dim leading-relaxed mb-4">
                   Enter your email to receive a bonus declassified case file that didn&apos;t make the final cut of the book, plus alerts when new evidence drops.
@@ -133,6 +135,7 @@ export default function Layout({ children }) {
               <ul className="space-y-3 text-sm text-text-dim font-display">
                 <li><Link href="/about" className="hover:text-text transition">About Eddy</Link></li>
                 <li><Link href="/contact" className="hover:text-text transition">Contact</Link></li>
+                <li><Link href="/newsletter" className="hover:text-text transition">Newsletter</Link></li>
                 <li><Link href="/social" className="hover:text-text transition">Social Media</Link></li>
                 <li><Link href="/events" className="hover:text-text transition">Events & Media</Link></li>
                 <li><Link href="/privacy" className="hover:text-text transition">Privacy Policy</Link></li>

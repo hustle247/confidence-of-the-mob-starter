@@ -10,7 +10,7 @@ export default function GlobalNewsletterModal() {
 
   useEffect(() => {
     // Exclude certain routes from showing the global popup
-    const excludedRoutes = ['/buy-book', '/podcast'];
+    const excludedRoutes = ['/buy-book', '/podcast', '/newsletter'];
     if (excludedRoutes.includes(router.pathname)) {
       return;
     }

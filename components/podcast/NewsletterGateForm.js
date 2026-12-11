@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { trackEvent } from '../../lib/meta-capi';
 
-export default function NewsletterGateForm({ episodeId, signupCTA, onSuccess }) {
+export default function NewsletterGateForm({
+  episodeId,
+  signupCTA,
+  onSuccess,
+  sourcePage = '/podcast',
+  signupContext = 'audio_gate',
+  campaign = 'season_one_waitlist'
+}) {
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
   const [status, setStatus] = useState('idle'); // 'idle' | 'submitting' | 'error'
@@ -21,10 +28,10 @@ export default function NewsletterGateForm({ episodeId, signupCTA, onSuccess }) 
           email,
           firstName,
           metadata: {
-            source_page: '/podcast',
-            campaign: 'season_one_waitlist',
+            source_page: sourcePage,
+            campaign,
             episode_id: episodeId,
-            signup_context: 'audio_gate'
+            signup_context: signupContext
           }
         })
       });
