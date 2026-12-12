@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import Seo from "../components/Seo";
 import { PAGE_META } from "../lib/seo";
+import { CHRISTMAS_SPECIAL_ACTIVE } from "../lib/promos";
 
 export default function Home() {
   const [orderMenuOpen, setOrderMenuOpen] = useState(false);
@@ -33,17 +34,32 @@ export default function Home() {
       <Seo meta={PAGE_META["/"]} />
 
       <main>
-        {/* ---------- WGN broadcast recognition bar ---------- */}
-        <div className="bg-ink-2 border-b border-rule py-2.5">
-          <div className="max-w-[1100px] mx-auto px-6 flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-center font-type text-[0.72rem] tracking-[0.14em] uppercase">
-            <span className="text-stamp font-bold">■ AS SEEN ON WGN-TV</span>
-            <span className="text-paper">Backstory with Larry Potash</span>
-            <span className="text-rule hidden sm:inline">·</span>
-            <a href="#wgn-backstory" className="text-text-dim hover:text-stamp underline underline-offset-4 transition-colors">
-              Watch the full segment ↓
-            </a>
+        {/* ---------- Top recognition / Christmas Special bar ---------- */}
+        {CHRISTMAS_SPECIAL_ACTIVE ? (
+          <Link
+            href="/buy-book"
+            className="block bg-stamp hover:bg-stamp-hover text-white border-b border-red-900/50 py-2.5 transition-colors"
+          >
+            <div className="max-w-[1100px] mx-auto px-6 flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-center font-type text-[0.72rem] tracking-[0.14em] uppercase">
+              <span className="font-bold">■ CHRISTMAS SPECIAL</span>
+              <span className="opacity-80 hidden sm:inline">·</span>
+              <span>Free Author Signature + Bookmark &amp; Sticker</span>
+              <span className="opacity-80 hidden sm:inline">·</span>
+              <span className="font-bold underline underline-offset-4">Order by Dec 18 (US &amp; Canada) →</span>
+            </div>
+          </Link>
+        ) : (
+          <div className="bg-ink-2 border-b border-rule py-2.5">
+            <div className="max-w-[1100px] mx-auto px-6 flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-center font-type text-[0.72rem] tracking-[0.14em] uppercase">
+              <span className="text-stamp font-bold">■ AS SEEN ON WGN-TV</span>
+              <span className="text-paper">Backstory with Larry Potash</span>
+              <span className="text-rule hidden sm:inline">·</span>
+              <a href="#wgn-backstory" className="text-text-dim hover:text-stamp underline underline-offset-4 transition-colors">
+                Watch the full segment ↓
+              </a>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ---------- hero ---------- */}
         <section className="relative pt-[60px] md:pt-[76px] pb-[72px]">
@@ -56,16 +72,22 @@ export default function Home() {
               <p className="text-[1.15rem] text-text-dim my-[22px] mb-[8px] max-w-[34em]">
                 A Florida orange crate in my mother's attic held <strong className="text-text font-semibold">secret files, wiretap logs, and evidence</strong> that Fred Pastore — the IRS agent who took down the Boston Mafia — became a target of the White House. And then went to work for the other side.
               </p>
-              <div className="flex gap-[16px] mt-[34px] flex-wrap items-center">
+              <div className="flex gap-[14px] mt-[34px] flex-wrap items-center">
+                {CHRISTMAS_SPECIAL_ACTIVE && (
+                  <Link href="/buy-book" className="btn btn-primary inline-flex items-center gap-2 shadow-lg">
+                    <span>Christmas Special: Free Signed Copy →</span>
+                  </Link>
+                )}
+
                 <div className="relative" ref={dropdownRef}>
                   <button
                     type="button"
                     onClick={() => setOrderMenuOpen((prev) => !prev)}
                     aria-expanded={orderMenuOpen}
                     aria-haspopup="menu"
-                    className="btn btn-primary inline-flex items-center gap-2 cursor-pointer"
+                    className={`btn ${CHRISTMAS_SPECIAL_ACTIVE ? 'btn-ghost' : 'btn-primary'} inline-flex items-center gap-2 cursor-pointer`}
                   >
-                    <span>Order the Book</span>
+                    <span>{CHRISTMAS_SPECIAL_ACTIVE ? 'Amazon & Retailers' : 'Order the Book'}</span>
                     <svg
                       className={`w-4 h-4 transition-transform duration-150 ${orderMenuOpen ? 'rotate-180' : ''}`}
                       fill="none"
@@ -142,10 +164,21 @@ export default function Home() {
                   )}
                 </div>
 
-                <Link href="/buy-book" className="btn btn-ghost">
-                  Autographed Copies
-                </Link>
-                <span className="font-type text-[0.75rem] text-text-dim w-full tracking-[0.08em]">Paperback · Hardcover · Limited Signed Holiday Editions Available</span>
+                {!CHRISTMAS_SPECIAL_ACTIVE && (
+                  <Link href="/buy-book" className="btn btn-ghost">
+                    Autographed Copies
+                  </Link>
+                )}
+
+                {CHRISTMAS_SPECIAL_ACTIVE ? (
+                  <div className="w-full mt-1 bg-ink-2/90 border border-rule rounded-[4px] px-4 py-2.5 font-type text-[0.73rem] tracking-[0.08em] text-paper-dim leading-relaxed">
+                    <span className="text-stamp font-bold uppercase mr-1.5">★ Christmas Special:</span>
+                    $16.99 PB · $34.99 HC (USD) — free author signature + limited-edition bookmark &amp; sticker.{' '}
+                    <span className="text-text">Order by Dec 18 (US &amp; Canada).</span>
+                  </div>
+                ) : (
+                  <span className="font-type text-[0.75rem] text-text-dim w-full tracking-[0.08em]">Paperback · Hardcover · Limited Signed Holiday Editions Available</span>
+                )}
               </div>
             </div>
             

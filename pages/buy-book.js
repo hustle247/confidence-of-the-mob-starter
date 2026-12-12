@@ -4,9 +4,7 @@ import Seo from "../components/Seo";
 import { PAGE_META } from "../lib/seo";
 import { RETAILERS } from "../lib/retailers";
 import { trackEvent, getCookie } from '../lib/meta-capi';
-
-// Toggle to false after the Christmas Special ends to instantly revert to the standard /buy-book layout.
-const CHRISTMAS_SPECIAL_ACTIVE = true;
+import { CHRISTMAS_SPECIAL_ACTIVE } from '../lib/promos';
 
 const RetailerCard = ({ name, note, url, onClick }) => {
     return (
