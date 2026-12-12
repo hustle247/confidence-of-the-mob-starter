@@ -7,8 +7,8 @@ export const config = {
   },
 };
 
-const HARDCOVER_LINK_SLUG = '3cI4gyeBpdEAcOCaH4bwk00';
-const PAPERBACK_LINK_SLUG = 'aFa7sKfFt58429YdTgbwk01';
+const HARDCOVER_LINK_SLUGS = ['3cI4gyeBpdEAcOCaH4bwk00', '5kQ9AScth9okaGu3eCbwk03'];
+const PAPERBACK_LINK_SLUGS = ['aFa7sKfFt58429YdTgbwk01', 'dRm14mal9gQM3e2bL8bwk04'];
 
 // In-memory cache of payment_link ID (plink_...) -> SKU ('cotm-hardcover-signed' | 'cotm-paperback-signed' | null)
 const paymentLinkSkuCache = new Map();
@@ -50,9 +50,9 @@ async function resolveSkuFromPaymentLink(stripe, paymentLink) {
 
   const url = plinkObj?.url || '';
   let sku = null;
-  if (url.includes(HARDCOVER_LINK_SLUG)) {
+  if (HARDCOVER_LINK_SLUGS.some((slug) => url.includes(slug))) {
     sku = 'cotm-hardcover-signed';
-  } else if (url.includes(PAPERBACK_LINK_SLUG)) {
+  } else if (PAPERBACK_LINK_SLUGS.some((slug) => url.includes(slug))) {
     sku = 'cotm-paperback-signed';
   }
 
