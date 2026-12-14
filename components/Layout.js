@@ -3,20 +3,26 @@ import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 import NewsletterGateForm from './podcast/NewsletterGateForm';
 import GlobalNewsletterModal from './GlobalNewsletterModal';
+import { getConsentStatus, setConsentStatus } from '../lib/consent';
 
 export default function Layout({ children }) {
   const router = useRouter();
-  const [cookieConsent, setCookieConsent] = useState(true);
+  const [showConsentBanner, setShowConsentBanner] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && !localStorage.getItem('cookie_consent')) {
-      setCookieConsent(false);
+    if (typeof window !== 'undefined' && getConsentStatus() === 'unset') {
+      setShowConsentBanner(true);
     }
   }, []);
 
   const acceptCookies = () => {
-    localStorage.setItem('cookie_consent', 'true');
-    setCookieConsent(true);
+    setConsentStatus('accepted');
+    setShowConsentBanner(false);
+  };
+
+  const declineCookies = () => {
+    setConsentStatus('declined');
+    setShowConsentBanner(false);
   };
 
   const isActive = (path) => router.pathname === path;
@@ -89,15 +95,20 @@ export default function Layout({ children }) {
 
       <div id="main-content" className="w-full flex-grow">{children}</div>
 
-      {!cookieConsent && (
-        <div className="fixed bottom-0 left-0 right-0 bg-ink-2 border-t border-rule p-4 z-[100] flex flex-col md:flex-row justify-between items-center shadow-2xl">
-          <p className="text-base text-text-dim mb-4 md:mb-0 max-w-4xl font-body">
-            This site uses tracking cookies (including the Facebook Pixel) to measure interactions and improve your experience. 
-            By clicking "Accept", you consent to our use of cookies per our <Link href="/privacy" className="text-text hover:underline font-bold">Privacy Policy</Link>.
+      {showConsentBanner && (
+        <div className="fixed bottom-0 left-0 right-0 bg-ink-2 border-t border-rule p-4 z-[100] flex flex-col md:flex-row justify-between items-center gap-4 shadow-2xl">
+          <p className="text-sm sm:text-base text-text-dim max-w-4xl font-body">
+            This site uses optional analytics and tracking cookies (Google Analytics and Meta Pixel) to measure visits and improve your experience. 
+            See our <Link href="/privacy" className="text-text hover:underline font-bold">Privacy Policy</Link>.
           </p>
-          <button onClick={acceptCookies} className="btn btn-primary">
-            Accept
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <button type="button" onClick={declineCookies} className="btn btn-ghost">
+              Decline
+            </button>
+            <button type="button" onClick={acceptCookies} className="btn btn-primary">
+              Accept
+            </button>
+          </div>
         </div>
       )}
 

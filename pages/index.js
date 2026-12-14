@@ -1,14 +1,19 @@
 import { useState, useRef, useEffect } from 'react';
-import { trackEvent } from '../lib/meta-capi';
+import { trackOutboundRetailerClick } from '../lib/analytics';
 import Link from 'next/link';
 import Image from 'next/image';
 import Seo from "../components/Seo";
 import { PAGE_META } from "../lib/seo";
-import { CHRISTMAS_SPECIAL_ACTIVE } from "../lib/promos";
+import { CHRISTMAS_SPECIAL_ACTIVE, KINDLE_EBOOK_URL, isChristmasSpecialActive } from "../lib/promos";
 
 export default function Home() {
   const [orderMenuOpen, setOrderMenuOpen] = useState(false);
+  const [holidayActive, setHolidayActive] = useState(CHRISTMAS_SPECIAL_ACTIVE);
   const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    setHolidayActive(isChristmasSpecialActive());
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -34,18 +39,18 @@ export default function Home() {
       <Seo meta={PAGE_META["/"]} />
 
       <main>
-        {/* ---------- Top recognition / Christmas Special bar ---------- */}
-        {CHRISTMAS_SPECIAL_ACTIVE ? (
+        {/* ---------- Top recognition / Holiday Editions bar ---------- */}
+        {holidayActive ? (
           <Link
             href="/buy-book"
             className="block bg-stamp hover:bg-stamp-hover text-white border-b border-red-900/50 py-2.5 transition-colors"
           >
             <div className="max-w-[1100px] mx-auto px-6 flex items-center justify-center gap-x-3 gap-y-1 flex-wrap text-center font-type text-[0.72rem] tracking-[0.14em] uppercase">
-              <span className="font-bold">■ CHRISTMAS SPECIAL</span>
+              <span className="font-bold">■ SIGNED HOLIDAY EDITIONS</span>
               <span className="opacity-80 hidden sm:inline">·</span>
-              <span>Free Author Signature + Bookmark &amp; Sticker</span>
+              <span>From $16.99 · Signed by Eddy · Bookmark &amp; Sticker Included</span>
               <span className="opacity-80 hidden sm:inline">·</span>
-              <span className="font-bold underline underline-offset-4">Order by Dec 18 (US &amp; Canada) →</span>
+              <span className="font-bold underline underline-offset-4">Order by Dec 18 (U.S. Priority Mail) →</span>
             </div>
           </Link>
         ) : (
@@ -73,9 +78,9 @@ export default function Home() {
                 A Florida orange crate in my mother's attic held <strong className="text-text font-semibold">secret files, wiretap logs, and evidence</strong> that Fred Pastore — the IRS agent who took down the Boston Mafia — became a target of the White House. And then went to work for the other side.
               </p>
               <div className="flex gap-[14px] mt-[34px] flex-wrap items-center">
-                {CHRISTMAS_SPECIAL_ACTIVE && (
+                {holidayActive && (
                   <Link href="/buy-book" className="btn btn-primary inline-flex items-center gap-2 shadow-lg">
-                    <span>Christmas Special: Free Signed Copy →</span>
+                    <span>Shop Signed Holiday Editions</span>
                   </Link>
                 )}
 
@@ -85,9 +90,9 @@ export default function Home() {
                     onClick={() => setOrderMenuOpen((prev) => !prev)}
                     aria-expanded={orderMenuOpen}
                     aria-haspopup="menu"
-                    className={`btn ${CHRISTMAS_SPECIAL_ACTIVE ? 'btn-ghost' : 'btn-primary'} inline-flex items-center gap-2 cursor-pointer`}
+                    className={`btn ${holidayActive ? 'btn-ghost' : 'btn-primary'} inline-flex items-center gap-2 cursor-pointer`}
                   >
-                    <span>{CHRISTMAS_SPECIAL_ACTIVE ? 'Amazon & Retailers' : 'Order the Book'}</span>
+                    <span>{holidayActive ? 'Amazon & Retailers' : 'Order the Book'}</span>
                     <svg
                       className={`w-4 h-4 transition-transform duration-150 ${orderMenuOpen ? 'rotate-180' : ''}`}
                       fill="none"
@@ -109,13 +114,13 @@ export default function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => {
-                          trackEvent('InitiateCheckout', {
-                            retailer: 'amazon',
+                          trackOutboundRetailerClick({
+                            retailer: 'Amazon',
                             format: 'paperback',
                             value: 16.99,
-                            currency: 'USD',
-                            content_ids: ['cotm-amazon'],
-                            content_type: 'product',
+                            group: 'major',
+                            sourcePage: '/',
+                            sku: 'cotm-amazon',
                           });
                           setOrderMenuOpen(false);
                         }}
@@ -126,7 +131,36 @@ export default function Home() {
                             Via Amazon
                           </span>
                           <span className="font-type text-[0.68rem] text-text-dim tracking-[0.1em] uppercase">
-                            Paperback · Hardcover · Kindle
+                            Paperback · Hardcover
+                          </span>
+                        </div>
+                        <span className="text-stamp font-type text-sm group-hover:translate-x-0.5 transition-transform">→</span>
+                      </a>
+
+                      <a
+                        role="menuitem"
+                        href={KINDLE_EBOOK_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          trackOutboundRetailerClick({
+                            retailer: 'Amazon Kindle',
+                            format: 'ebook',
+                            value: 9.99,
+                            group: 'ebook',
+                            sourcePage: '/',
+                            sku: 'cotm-kindle',
+                          });
+                          setOrderMenuOpen(false);
+                        }}
+                        className="flex items-center justify-between px-4 py-3.5 text-left hover:bg-ink transition-colors group"
+                      >
+                        <div>
+                          <span className="font-display font-bold text-[0.9rem] text-text group-hover:text-stamp block uppercase tracking-[0.04em]">
+                            Kindle eBook
+                          </span>
+                          <span className="font-type text-[0.68rem] text-text-dim tracking-[0.1em] uppercase">
+                            Instant Worldwide Delivery
                           </span>
                         </div>
                         <span className="text-stamp font-type text-sm group-hover:translate-x-0.5 transition-transform">→</span>
@@ -138,13 +172,13 @@ export default function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => {
-                          trackEvent('InitiateCheckout', {
-                            retailer: 'bookshop',
+                          trackOutboundRetailerClick({
+                            retailer: 'Bookshop.org',
                             format: 'paperback',
                             value: 16.99,
-                            currency: 'USD',
-                            content_ids: ['cotm-bookshop'],
-                            content_type: 'product',
+                            group: 'indie',
+                            sourcePage: '/',
+                            sku: 'cotm-bookshop',
                           });
                           setOrderMenuOpen(false);
                         }}
@@ -164,20 +198,19 @@ export default function Home() {
                   )}
                 </div>
 
-                {!CHRISTMAS_SPECIAL_ACTIVE && (
+                {!holidayActive && (
                   <Link href="/buy-book" className="btn btn-ghost">
                     Autographed Copies
                   </Link>
                 )}
 
-                {CHRISTMAS_SPECIAL_ACTIVE ? (
+                {holidayActive ? (
                   <div className="w-full mt-1 bg-ink-2/90 border border-rule rounded-[4px] px-4 py-2.5 font-type text-[0.73rem] tracking-[0.08em] text-paper-dim leading-relaxed">
-                    <span className="text-stamp font-bold uppercase mr-1.5">★ Christmas Special:</span>
-                    $16.99 PB · $34.99 HC (USD) — free author signature + limited-edition bookmark &amp; sticker.{' '}
-                    <span className="text-text">Order by Dec 18 (US &amp; Canada).</span>
+                    From $16.99 · signed by Eddy · bookmark &amp; sticker included.{' '}
+                    <span className="text-text">Ships via U.S. Priority Mail (U.S. &amp; Puerto Rico) — order by Dec 18 for U.S. Christmas delivery.</span>
                   </div>
                 ) : (
-                  <span className="font-type text-[0.75rem] text-text-dim w-full tracking-[0.08em]">Paperback · Hardcover · Limited Signed Holiday Editions Available</span>
+                  <span className="font-type text-[0.75rem] text-text-dim w-full tracking-[0.08em]">Paperback · Hardcover · Kindle · Signed Author Editions Available</span>
                 )}
               </div>
             </div>

@@ -48,14 +48,10 @@ export default function Contact() {
                 throw new Error('Failed to submit form');
             }
 
-            const nameParts = (formData.name || '').trim().split(/\s+/);
-            const firstName = nameParts[0] || undefined;
-            const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : undefined;
-            trackEvent(
-                'Contact',
-                { content_name: 'contact_form' },
-                { email: formData.email, firstName, lastName }
-            );
+            trackEvent('Contact', {
+                content_name: 'contact_form',
+                reason: formData.reason,
+            });
 
             setStatus('success');
             setFormData({ name: '', email: '', reason: 'Book Signing', message: '', company: '' });

@@ -4,6 +4,7 @@ import { PAGE_META } from "../lib/seo";
 import Link from 'next/link';
 
 import { upcomingEvents, mediaAppearances, pastMediaStories } from '../lib/events';
+import { trackOutboundRetailerClick } from '../lib/analytics';
 
 export default function Events() {
   const eventSchemas = upcomingEvents
@@ -22,8 +23,8 @@ export default function Events() {
     const start = formatDate(event.schemaData.startDate);
     const end = formatDate(event.schemaData.endDate);
     const title = event.schemaData.name;
-    // Add website link to the notes/description
-    const desc = `${event.schemaData.description}\\n\\nMore info: https://www.confidenceofthemob.com`;
+    const registerUrl = event.linkUrl && event.linkUrl !== '#' ? event.linkUrl : 'https://www.confidenceofthemob.com/events';
+    const desc = `${event.schemaData.description}\\n\\nRegister / More info: ${registerUrl}`;
     const placeName = event.schemaData.location.name;
     const addr = event.schemaData.location.address;
     const loc = `${placeName}, ${addr.streetAddress}, ${addr.addressLocality}, ${addr.addressRegion} ${addr.postalCode}`;
@@ -39,6 +40,7 @@ export default function Events() {
       `DTEND:${end}`,
       `SUMMARY:${title}`,
       `DESCRIPTION:${desc}`,
+      `URL:${registerUrl}`,
       `LOCATION:${loc}`,
       'END:VEVENT',
       'END:VCALENDAR'
@@ -252,6 +254,29 @@ export default function Events() {
                           </a>
                         ))}
                       </div>
+                      {media.buyLink && (
+                        <div className="pt-2 border-t border-stone-800">
+                          <a
+                            href={media.buyLink.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              trackOutboundRetailerClick({
+                                retailer: media.buyLink.retailer,
+                                format: 'paperback',
+                                value: 16.99,
+                                group: 'events_australia',
+                                sourcePage: '/events',
+                                sku: media.buyLink.sku,
+                              })
+                            }
+                            className="inline-flex items-center justify-between w-full text-xs font-bold text-paper hover:text-white bg-stone-800/80 hover:bg-stone-700 border border-stone-700 hover:border-stamp px-3.5 py-2 rounded-md transition-colors font-mono-file tracking-wider uppercase"
+                          >
+                            <span>{media.buyLink.label} ({media.buyLink.retailer})</span>
+                            <span className="text-accent-red ml-2">→</span>
+                          </a>
+                        </div>
+                      )}
                     </div>
                   ) : media.linkUrl && media.linkUrl !== "#" ? (
                     <a href={media.linkUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-sm font-bold text-white hover:text-accent-red transition-colors font-mono-file tracking-wider uppercase mt-auto">

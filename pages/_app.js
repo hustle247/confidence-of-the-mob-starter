@@ -1,8 +1,10 @@
 import Head from 'next/head';
 import Script from 'next/script';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import { trackEvent, FB_PIXEL_ID } from '../lib/meta-capi';
+import { trackEvent, FB_PIXEL_ID, ensureExternalId } from '../lib/meta-capi';
+import { hasAnalyticsConsent } from '../lib/consent';
+import { captureAttributionFromUrl, GA4_MEASUREMENT_ID } from '../lib/analytics';
 import '../styles/globals.css';
 import Layout from '../components/Layout';
 import { Analytics } from "@vercel/analytics/next";
@@ -34,23 +36,53 @@ const specialElite = Special_Elite({
 function MyApp({ Component, pageProps }) {
   const router = useRouter();
   const lastTrackedUrlRef = useRef(null);
+  const [analyticsConsented, setAnalyticsConsented] = useState(false);
 
   useEffect(() => {
-    const initialUrl = window.location.pathname + window.location.search;
-    if (lastTrackedUrlRef.current !== initialUrl) {
-      lastTrackedUrlRef.current = initialUrl;
-      trackEvent('PageView');
-    }
+    captureAttributionFromUrl();
 
-    const handleRouteChange = (url) => {
+    const initMetaPixelIfConsented = () => {
+      if (!hasAnalyticsConsent()) return false;
+      setAnalyticsConsented(true);
+      const eid = ensureExternalId();
+      if (window.fbq && !window._cotmFbqInitialized) {
+        window.fbq.disablePushState = true;
+        window.fbq.allowDuplicatePageViews = true;
+        window.fbq('init', FB_PIXEL_ID, { external_id: eid });
+        window._cotmFbqInitialized = true;
+      }
+      return true;
+    };
+
+    const trackCurrentPageView = (url) => {
+      if (!initMetaPixelIfConsented()) return;
       if (lastTrackedUrlRef.current === url) return;
       lastTrackedUrlRef.current = url;
       trackEvent('PageView');
     };
 
+    const initialUrl = window.location.pathname + window.location.search;
+    trackCurrentPageView(initialUrl);
+
+    const handleRouteChange = (url) => {
+      captureAttributionFromUrl();
+      trackCurrentPageView(url);
+    };
+
+    const handleConsentChange = (e) => {
+      const granted = Boolean(e?.detail?.granted);
+      setAnalyticsConsented(granted);
+      if (granted) {
+        const currentUrl = window.location.pathname + window.location.search;
+        trackCurrentPageView(currentUrl);
+      }
+    };
+
     router.events.on('routeChangeComplete', handleRouteChange);
+    window.addEventListener('cotm:consent', handleConsentChange);
     return () => {
       router.events.off('routeChangeComplete', handleRouteChange);
+      window.removeEventListener('cotm:consent', handleConsentChange);
     };
   }, [router.events]);
 
@@ -99,51 +131,54 @@ function MyApp({ Component, pageProps }) {
             ]
           })}} />
       </Head>
-      {/* Google Analytics */}
-      <Script src="https://www.googletagmanager.com/gtag/js?id=G-M63SWN9QMY" strategy="afterInteractive" />
-      <Script id="google-analytics" strategy="afterInteractive">
+      {/* Google Analytics (Consent Mode v2 aware) */}
+      <Script id="google-analytics-consent" strategy="afterInteractive">
         {`
           window.dataLayer = window.dataLayer || [];
           function gtag(){window.dataLayer.push(arguments);}
+          window.gtag = gtag;
+          var savedConsent = null;
+          try { savedConsent = window.localStorage.getItem('cookie_consent'); } catch (e) {}
+          var consentGranted = savedConsent === 'true' || savedConsent === 'accepted';
+          var initialMode = consentGranted ? 'granted' : 'denied';
+          gtag('consent', 'default', {
+            ad_storage: initialMode,
+            analytics_storage: initialMode,
+            ad_user_data: initialMode,
+            ad_personalization: initialMode
+          });
           gtag('js', new Date());
-
-          gtag('config', 'G-M63SWN9QMY');
+          gtag('config', '${GA4_MEASUREMENT_ID}');
         `}
       </Script>
-      {/* Facebook Pixel */}
-      <Script
-        id="fb-pixel"
-        strategy="afterInteractive"
-        dangerouslySetInnerHTML={{
-          __html: `
-            !function(f,b,e,v,n,t,s)
-            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-            n.queue=[];t=b.createElement(e);t.async=!0;
-            t.src=v;s=b.getElementsByTagName(e)[0];
-            s.parentNode.insertBefore(t,s)}(window, document,'script',
-            'https://connect.facebook.net/en_US/fbevents.js');
-            var eid=(document.cookie.match(/(?:^|; )cotm_eid=([^;]*)/)||[])[1];
-            if(!eid){eid=crypto.randomUUID();document.cookie='cotm_eid='+eid+'; path=/; max-age=31536000; SameSite=Lax';}
-            fbq.disablePushState = true;
-            fbq.allowDuplicatePageViews = true;
-            fbq('init', '${FB_PIXEL_ID}', {external_id: eid});
-            window._cotmFbqInitialized = true;
-          `,
-        }}
-      />
-      <Component {...pageProps} />
-      <noscript>
-        <img
-          height="1"
-          width="1"
-          style={{ display: 'none' }}
-          src={`https://www.facebook.com/tr?id=${FB_PIXEL_ID}&ev=PageView&noscript=1`}
-          alt=""
+      <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA4_MEASUREMENT_ID}`} strategy="afterInteractive" />
+      {/* Meta Pixel (only loaded and initialized after analytics consent) */}
+      {analyticsConsented && (
+        <Script
+          id="fb-pixel"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              !function(f,b,e,v,n,t,s)
+              {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+              n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+              if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+              n.queue=[];t=b.createElement(e);t.async=!0;
+              t.src=v;s=b.getElementsByTagName(e)[0];
+              s.parentNode.insertBefore(t,s)}(window, document,'script',
+              'https://connect.facebook.net/en_US/fbevents.js');
+              var eid=(document.cookie.match(/(?:^|; )cotm_eid=([^;]*)/)||[])[1];
+              if(!eid){eid=crypto.randomUUID();document.cookie='cotm_eid='+eid+'; path=/; max-age=31536000; SameSite=Lax';}
+              fbq.disablePushState = true;
+              fbq.allowDuplicatePageViews = true;
+              fbq('init', '${FB_PIXEL_ID}', {external_id: eid});
+              window._cotmFbqInitialized = true;
+            `,
+          }}
         />
-      </noscript>
-      <Analytics />
+      )}
+      <Component {...pageProps} />
+      <Analytics beforeSend={(event) => (hasAnalyticsConsent() ? event : null)} />
       </Layout>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { trackEvent } from '../../lib/meta-capi';
+import { trackDossierSignupSuccess } from '../../lib/analytics';
 
 export default function NewsletterGateForm({
   episodeId,
@@ -44,12 +45,12 @@ export default function NewsletterGateForm({
 
       setStatus('success');
 
-      // Fire Lead event (Browser + CAPI deduplicated)
-      trackEvent(
-        'Lead',
-        { content_name: 'podcast_newsletter' },
-        { email, ...(firstName ? { firstName } : {}) }
-      );
+      // Fire verified dossier signup event (consent-aware, zero PII)
+      trackDossierSignupSuccess({
+        sourcePage,
+        signupContext,
+        campaign,
+      });
       
       if (onSuccess) onSuccess();
 
