@@ -34,7 +34,8 @@ const driveFiles = [
     { "name": "031_cover_page_for_goldfine_boston_project_four_daily_diary.jpeg", "id": "1L_vON8q0JqlfyGpsTr2PdVHsFRphorGc" },
     { "name": "032_institute_for_intelligence_supervisors_1961-04-24.pdf", "id": "1OJOAq6lreD-DM6QbNcW0PPovJrkJFCC1" },
     { "name": "033_jfkassassinationfiles_1961-01-01.pdf", "id": "1VYSOVMIcKK4sxnMviVY61O5Rnf-GjV-q" },
-    { "name": "034_gambling_raid_howard_johnsons_1961-01-27.pdf", "id": "1TvkoImloJKgpiR_Vqc1XK7Gou2AF5vk5" }
+    { "name": "034_gambling_raid_howard_johnsons_1961-01-27.pdf", "id": "1TvkoImloJKgpiR_Vqc1XK7Gou2AF5vk5" },
+    { "name": "035_bartolos_ringside_cafe_raid_1959-10-30", "id": "1DhXZlTEvcf7BSNDNaLjqGqtIAy6rxbZ_" }
 ];
 
 const docs = JSON.parse(fs.readFileSync('data/documents.json', 'utf8'));

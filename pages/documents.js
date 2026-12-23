@@ -23,11 +23,13 @@ export default function Documents() {
   const featuredDocId = "031_specialprojectfourbinder_1959-10-01";
   const featuredDoc = docs.find(d => d.id === featuredDocId) || docs[0];
 
-  const openDocument = (driveId, docSlug) => {
-      if (docSlug) {
-          trackEvent('ViewContent', { content_type: 'document', content_name: docSlug });
+  const openDocument = (doc) => {
+      if (doc?.id) {
+          trackEvent('ViewContent', { content_type: 'document', content_name: doc.id });
       }
-      const url = `https://drive.google.com/file/d/${driveId}/view?usp=sharing`;
+      const url = doc.driveType === 'folder'
+          ? `https://drive.google.com/drive/folders/${doc.driveId}?usp=sharing`
+          : `https://drive.google.com/file/d/${doc.driveId}/view?usp=sharing`;
       window.open(url, '_blank', 'noopener,noreferrer');
   };
 
@@ -75,8 +77,8 @@ export default function Documents() {
               <p className="text-text-dim text-[0.98rem]">
                 {featuredDoc.description}
               </p>
-              <button onClick={() => openDocument(featuredDoc.driveId, featuredDoc.id)} className="btn btn-primary mt-[22px]">
-                View the document
+              <button onClick={() => openDocument(featuredDoc)} className="btn btn-primary mt-[22px]">
+                {featuredDoc.ctaLabel || (featuredDoc.driveType === 'folder' ? 'View the folder' : 'View the document')}
               </button>
             </div>
           </div>
@@ -119,8 +121,8 @@ export default function Documents() {
                   <p className="text-[0.88rem] leading-[1.55] text-[#4d4433] flex-1 line-clamp-4">
                     {doc.description}
                   </p>
-                  <button onClick={() => openDocument(doc.driveId, doc.id)} className="font-type text-[0.74rem] text-stamp tracking-[0.1em] inline-block mt-[16px] uppercase hover:underline text-left">
-                    View archive file →
+                  <button onClick={() => openDocument(doc)} className="font-type text-[0.74rem] text-stamp tracking-[0.1em] inline-block mt-[16px] uppercase hover:underline text-left">
+                    {doc.driveType === 'folder' ? 'View archive folder →' : 'View archive file →'}
                   </button>
                 </article>
               );

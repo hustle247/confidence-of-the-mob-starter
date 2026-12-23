@@ -3,9 +3,10 @@ import Link from 'next/link';
 import docs from '../data/documents.json';
 
 export default function EvidenceGallery() {
-    const openDocument = (driveId) => {
-        // Direct View URL format to bypass the clunky Drive UI
-        const url = `https://drive.google.com/file/d/${driveId}/view?usp=sharing`;
+    const openDocument = (doc) => {
+        const url = doc.driveType === 'folder'
+            ? `https://drive.google.com/drive/folders/${doc.driveId}?usp=sharing`
+            : `https://drive.google.com/file/d/${doc.driveId}/view?usp=sharing`;
         window.open(url, '_blank', 'noopener,noreferrer');
     };
 

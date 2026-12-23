@@ -81,13 +81,17 @@ export default function DocumentPage({ document }) {
                             </div>
                             
                             <a 
-                                href={`https://drive.google.com/file/d/${document.driveId}/view?usp=sharing`} 
+                                href={
+                                    document.driveType === 'folder'
+                                        ? `https://drive.google.com/drive/folders/${document.driveId}?usp=sharing`
+                                        : `https://drive.google.com/file/d/${document.driveId}/view?usp=sharing`
+                                } 
                                 target="_blank" 
                                 rel="noopener noreferrer"
                                 className="w-full text-center bg-accent-red text-white font-bold py-3 px-4 rounded shadow hover:bg-red-600 transition flex items-center justify-center gap-2"
                             >
                                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
-                                View Full Document
+                                {document.driveType === 'folder' ? 'View Full Folder' : 'View Full Document'}
                             </a>
                             <p className="text-xs font-mono-file text-stone-500 mt-3 text-center">Opens securely in Google Drive</p>
                         </div>

@@ -1,5 +1,15 @@
 [
   {
+    "id": "035_bartolos_ringside_cafe_raid_1959-10-30",
+    "title": "Bartolo's Ringside Cafe Raid in East Boston",
+    "description": "Original 1959–1960 press clippings, raid photos, and the hand-drawn IRS 'Raiders' Attack Map' from Operation Daily Double—Fred Pastore's surprise raid on Sal Bartolo's Ringside Cafe and Chick's Bargain Shoe Store across from Police Station 7. Kept secret from local police, 45 federal agents smashed a $26M-a-year betting ring, seized 17 cars, and exposed cops directing bookie traffic.",
+    "thumbnail": "/images/archive/035_bartolos_ringside_cafe_raid_1959-10-30-thumb.webp",
+    "driveId": "1DhXZlTEvcf7BSNDNaLjqGqtIAy6rxbZ_",
+    "driveType": "folder",
+    "category": "Intelligence",
+    "isNew": true
+  },
+  {
     "id": "034_gambling_raid_howard_johnsons_1961-01-27",
     "title": "The Howard Johnson's Rendezvous & Multi-City Gambling Raids",
     "description": "In this vivid 1961 memo, Fred Pastore details staging raids from a Howard Johnson's parking lot—where bystanders mistook his agents loading canvas money bags and crowbars for bank robbers. He recounts mob tip-offs in Taunton taverns, persuading a syndicate operator to return hidden machines, and pushing back against IRS brass accusing him of chasing publicity.",
@@ -260,7 +270,8 @@
   {
     "id": "031_specialprojectfourbinder_1959-10-01",
     "title": "This is the binder of documents titled \"Boston special project four\" and is the codename for Fred's investigation into Bernard Goldfine.",
-    "description": "This is the binder of documents titled \"Boston special project four\" and is the codename for Fred's investigation into Bernard Goldfine.",
+    "description": "Cover file for the binder titled \"Boston Special Project Four\" — the codename for Fred's investigation into Bernard Goldfine. We will be adding the full diary soon.",
+    "ctaLabel": "View binder cover file",
     "thumbnail": "/images/archive/031_specialprojectfourbinder_1959-10-01-thumb.webp",
     "driveId": "1L_vON8q0JqlfyGpsTr2PdVHsFRphorGc",
     "category": "Intelligence"
