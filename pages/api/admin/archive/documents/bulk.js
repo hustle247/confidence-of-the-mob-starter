@@ -1,6 +1,14 @@
-import { requireAdmin } from '../../../../../lib/ask-fred/auth';
-import { appendAuditLog, updateDocumentRecord } from '../../../../../lib/ask-fred/db';
-import { saveDocumentReview } from '../../../../../lib/ask-fred/pipeline';
+import { requireAdmin } from '../../../../../lib/ask-fred/auth.js';
+import {
+  appendAuditLog,
+  createProcessingJob,
+  deleteDocumentRecord,
+  getDocumentById,
+  updateDocumentRecord,
+} from '../../../../../lib/ask-fred/db.js';
+import { executeProcessingJob, saveDocumentReview } from '../../../../../lib/ask-fred/pipeline.js';
+
+export const maxDuration = 300;
 
 export default async function handler(req, res) {
   const session = requireAdmin(req, res);
@@ -36,6 +44,30 @@ export default async function handler(req, res) {
       } else if (action === 'assign_collection') {
         await updateDocumentRecord(docId, { collection_id: collectionId || null });
         results.push({ id: docId, ok: true });
+      } else if (action === 'reprocess') {
+        const job = await createProcessingJob({
+          document_id: docId,
+          idempotency_key: `bulk-reprocess:${docId}:${Date.now()}`,
+          job_type: 'full_ingest',
+          status: 'queued',
+          payload: { forceReprocess: true, requestedBy: session.email },
+        });
+        const outcome = await executeProcessingJob(job.id);
+        results.push({
+          id: docId,
+          ok: outcome.ok !== false,
+          error: outcome.error || null,
+        });
+      } else if (action === 'delete_duplicates') {
+        const existing = await getDocumentById(docId);
+        if (!existing?.document) {
+          results.push({ id: docId, ok: false, error: 'Document not found.' });
+        } else if (!existing.document.is_duplicate) {
+          results.push({ id: docId, ok: false, error: 'Skipped: not a duplicate row.' });
+        } else {
+          await deleteDocumentRecord(docId);
+          results.push({ id: docId, ok: true });
+        }
       } else {
         results.push({ id: docId, ok: false, error: `Unsupported bulk action: ${action}` });
       }

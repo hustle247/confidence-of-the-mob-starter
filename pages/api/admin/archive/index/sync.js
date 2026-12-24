@@ -5,6 +5,8 @@ import {
   removeDocumentFromIndex,
 } from '../../../../../lib/ask-fred/file-search.js';
 
+export const maxDuration = 300;
+
 export default async function handler(req, res) {
   const session = requireAdmin(req, res);
   if (!session) return;

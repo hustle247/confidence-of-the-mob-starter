@@ -136,8 +136,9 @@ export default function AdminArchivePage() {
     }
   };
 
-  const runBulkAction = async (action) => {
-    if (selectedIds.length === 0) return;
+  const runBulkAction = async (action, overrideIds = null) => {
+    const targetIds = overrideIds || selectedIds;
+    if (targetIds.length === 0) return;
     setBulkBusy(true);
     setStatusMessage('');
     try {
@@ -145,22 +146,35 @@ export default function AdminArchivePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          documentIds: selectedIds,
+          documentIds: targetIds,
           action,
           collectionId: action === 'assign_collection' ? bulkCollectionId : undefined,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        const okCount = (data.results || []).filter((r) => r.ok).length;
-        setStatusMessage(`Bulk action "${action.replace(/_/g, ' ')}" completed for ${okCount}/${selectedIds.length} document(s).`);
+        const results = data.results || [];
+        const okCount = results.filter((r) => r.ok).length;
+        const firstErr = results.find((r) => !r.ok)?.error;
+        setStatusMessage(
+          `Action "${action.replace(/_/g, ' ')}" completed for ${okCount}/${targetIds.length} document(s).${
+            firstErr ? ` First error: ${firstErr}` : ''
+          }`
+        );
         setSelectedIds([]);
         await refreshAll();
+      } else {
+        setStatusMessage(data.error || 'Bulk action failed.');
       }
     } finally {
       setBulkBusy(false);
     }
   };
+
+  const stuckDocs = documents.filter(
+    (d) => !d.is_duplicate && (d.ocr_status === 'pending' || d.ocr_status === 'failed')
+  );
+  const duplicateDocsList = documents.filter((d) => Boolean(d.is_duplicate));
 
   const handleJobAction = async (jobId, action) => {
     setStatusMessage('');
@@ -373,6 +387,39 @@ export default function AdminArchivePage() {
                 </button>
               </div>
 
+              {/* Quick Maintenance Banner for Stuck or Duplicate Docs */}
+              {(stuckDocs.length > 0 || duplicateDocsList.length > 0) && (
+                <div className="bg-amber-950/30 border border-amber-700/60 rounded-[6px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-type text-xs text-amber-200">
+                    {stuckDocs.length > 0 ? `${stuckDocs.length} pending/failed doc(s) awaiting OCR` : ''}
+                    {stuckDocs.length > 0 && duplicateDocsList.length > 0 ? ' · ' : ''}
+                    {duplicateDocsList.length > 0 ? `${duplicateDocsList.length} duplicate row(s)` : ''}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {stuckDocs.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => runBulkAction('reprocess', stuckDocs.map((d) => d.id))}
+                        className="px-3 py-1.5 text-xs font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover cursor-pointer disabled:opacity-40"
+                      >
+                        {bulkBusy ? 'Processing…' : `Reprocess Stuck (${stuckDocs.length})`}
+                      </button>
+                    )}
+                    {duplicateDocsList.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => runBulkAction('delete_duplicates', duplicateDocsList.map((d) => d.id))}
+                        className="px-3 py-1.5 text-xs font-type uppercase border border-amber-600/80 text-amber-200 rounded hover:bg-amber-900/40 cursor-pointer disabled:opacity-40"
+                      >
+                        {bulkBusy ? 'Cleaning…' : `Delete Duplicates (${duplicateDocsList.length})`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Bulk Actions Bar */}
               {selectedIds.length > 0 && (
                 <div className="bg-paper/10 border border-paper-dim/50 rounded-[6px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -380,6 +427,22 @@ export default function AdminArchivePage() {
                     {selectedIds.length} document(s) selected
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() => runBulkAction('reprocess')}
+                      className="px-3 py-1.5 text-xs font-type uppercase border border-paper-dim text-paper rounded hover:bg-paper/15 cursor-pointer disabled:opacity-40"
+                    >
+                      Reprocess Selected
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() => runBulkAction('delete_duplicates')}
+                      className="px-3 py-1.5 text-xs font-type uppercase border border-amber-600/70 text-amber-200 rounded hover:bg-amber-900/30 cursor-pointer disabled:opacity-40"
+                    >
+                      Delete Selected Duplicates
+                    </button>
                     <button
                       type="button"
                       disabled={bulkBusy}

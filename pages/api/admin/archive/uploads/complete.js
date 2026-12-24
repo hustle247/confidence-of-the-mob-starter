@@ -5,6 +5,8 @@ import {
 } from '../../../../../lib/ask-fred/db.js';
 import { executeProcessingJob } from '../../../../../lib/ask-fred/pipeline.js';
 
+export const maxDuration = 300;
+
 export default async function handler(req, res) {
   const session = requireAdmin(req, res);
   if (!session) return;

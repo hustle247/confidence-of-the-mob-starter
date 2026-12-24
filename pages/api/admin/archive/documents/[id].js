@@ -1,5 +1,9 @@
 import { requireAdmin } from '../../../../../lib/ask-fred/auth.js';
-import { getDocumentById } from '../../../../../lib/ask-fred/db.js';
+import {
+  appendAuditLog,
+  deleteDocumentRecord,
+  getDocumentById,
+} from '../../../../../lib/ask-fred/db.js';
 import { saveDocumentReview } from '../../../../../lib/ask-fred/pipeline.js';
 import { createSignedReadUrl } from '../../../../../lib/ask-fred/storage.js';
 
@@ -71,7 +75,32 @@ export default async function handler(req, res) {
       return res.status(200).json(result);
     }
 
-    res.setHeader('Allow', ['GET', 'PATCH']);
+    if (req.method === 'DELETE') {
+      const existing = await getDocumentById(id);
+      if (!existing || !existing.document) {
+        return res.status(404).json({ error: 'Document not found.' });
+      }
+      if (existing.document.publication_status === 'published') {
+        return res.status(400).json({
+          error: 'Unpublish the document first before removing its database record.',
+        });
+      }
+      // Deletes DB metadata row only; never deletes immutable originals in cloud storage
+      await deleteDocumentRecord(id);
+      await appendAuditLog({
+        actor_email: session.email,
+        action: 'document.delete_record',
+        resource_type: 'document',
+        resource_id: id,
+        details: {
+          original_filename: existing.document.original_filename,
+          was_duplicate: Boolean(existing.document.is_duplicate),
+        },
+      });
+      return res.status(200).json({ ok: true, id });
+    }
+
+    res.setHeader('Allow', ['GET', 'PATCH', 'DELETE']);
     return res.status(405).json({ error: 'Method Not Allowed' });
   } catch (err) {
     console.error('[Admin Document Detail Error]', err);
