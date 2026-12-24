@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.0",
+  "dataset_name": "ask-fred-synthetic-pilot-50",
+  "is_synthetic": true,
+  "notice": "SYNTHETIC TEST FIXTURES ONLY — NOT AUTHENTIC HISTORICAL RECORDS. Replace with a private verified dataset for the real 100-page pilot.",
+  "corpus_documents": [
+    {
+      "id": "aaaaaaaa-1111-4111-8111-000000000001",
+      "display_title": "[SYNTHETIC] Operation Daily Double Coordination Memo",
+      "document_type": "investigative_report",
+      "source_classification": "government_record",
+      "document_date_raw": "October 30, 1959",
+      "document_date_start": "1959-10-30",
+      "document_date_end": "1959-10-30",
+      "date_precision": "exact",
+      "publication_status": "published",
+      "review_status": "approved",
+      "access_level": "public",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "[SYNTHETIC FIXTURE] On October 30, 1959, Supervisory Agent Fred G. Pastore led Operation Daily Double across Maverick Square in East Boston. Forty-five federal agents inspected Ringside Cafe operated by Salvatore Bartolo (alias Sal Bartolo) and Chicks Bargain Shoe Store across from Police Station 7."
+        },
+        {
+          "page_number": 2,
+          "text": "[SYNTHETIC FIXTURE] Seized wagering ledgers totaled approximately $14,250 per week. Witness Thomas R. (alias Tommy Blue) reported that 17 vehicles were tagged during the raid. Evidence was transferred to Post Office Square Treasury vault."
+        }
+      ]
+    },
+    {
+      "id": "aaaaaaaa-1111-4111-8111-000000000002",
+      "display_title": "[SYNTHETIC] Boston Daily Chronicle — East Boston Raid Coverage",
+      "document_type": "newspaper_clipping",
+      "source_classification": "contemporary_newspaper",
+      "document_date_raw": "October 31, 1959",
+      "document_date_start": "1959-10-31",
+      "document_date_end": "1959-10-31",
+      "date_precision": "exact",
+      "publication_status": "published",
+      "review_status": "approved",
+      "access_level": "public",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "[SYNTHETIC FIXTURE] Boston Daily Chronicle, October 31, 1959: Federal Treasury raiders surprised Maverick Square bookmakers yesterday. While IRS spokesmen reported 17 seized automobiles, local precinct spokesmen claimed only 12 cars were impounded outside Police Station 7. Reporters noted conflicting accounts over whether local police had advance notice."
+        }
+      ]
+    },
+    {
+      "id": "aaaaaaaa-1111-4111-8111-000000000003",
+      "display_title": "[SYNTHETIC] Howard Johnsons Multi-City Staging Memorandum",
+      "document_type": "investigative_report",
+      "source_classification": "firsthand_account",
+      "document_date_raw": "January 27, 1961",
+      "document_date_start": "1961-01-27",
+      "document_date_end": "1961-01-27",
+      "date_precision": "exact",
+      "publication_status": "published",
+      "review_status": "approved",
+      "access_level": "public",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "[SYNTHETIC FIXTURE] Memorandum dated January 27, 1961 from Fred G. Pastore describing multi-city gambling raids staged from a Howard Johnsons parking lot in Taunton and Providence. Agents loaded canvas money bags and crowbars into moving vans. Tip-offs in Taunton taverns warned syndicate operators associated with Raymond Patriarca."
+        }
+      ]
+    },
+    {
+      "id": "aaaaaaaa-1111-4111-8111-000000000004",
+      "display_title": "[SYNTHETIC] Western Union Telegram to JFK and RFK",
+      "document_type": "personal_letter",
+      "source_classification": "personal_correspondence",
+      "document_date_raw": "April 13, 1961",
+      "document_date_start": "1961-04-13",
+      "document_date_end": "1961-04-13",
+      "date_precision": "exact",
+      "publication_status": "published",
+      "review_status": "approved",
+      "access_level": "public",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "[SYNTHETIC FIXTURE] Western Union Telegram sent April 13, 1961 to Attorney General Robert F. Kennedy at the Department of Justice, copying President John F. Kennedy at the White House. Fred G. Pastore requested an urgent personal meeting regarding Boston Special Project Four and industrialist Bernard Goldfine. Kenneth ODonnell acknowledged receipt from Washington."
+        }
+      ]
+    },
+    {
+      "id": "aaaaaaaa-1111-4111-8111-000000000005",
+      "display_title": "[SYNTHETIC] Faded Handwritten North End Surveillance Note",
+      "document_type": "handwritten_note",
+      "source_classification": "firsthand_account",
+      "document_date_raw": "circa November 1959",
+      "document_date_start": "1959-11-01",
+      "document_date_end": "1959-11-30",
+      "date_precision": "month",
+      "publication_status": "published",
+      "review_status": "approved",
+      "access_level": "public",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "[SYNTHETIC FIXTURE] Faded pencil surveillance note from Hanover Street in the North End, circa November 1959. Observed delivery near 412 Hanover Street referencing Frank Iaconi (alias Frankie Eyes) and ledger amount $4,850. Margin ink smudged [partially illegible]; cross-referenced to Case File 59-108."
+        }
+      ]
+    },
+    {
+      "id": "aaaaaaaa-1111-4111-8111-000000000099",
+      "display_title": "[SYNTHETIC PRIVATE CANARY] Unapproved Restricted Witness File",
+      "document_type": "government_record",
+      "source_classification": "government_record",
+      "document_date_raw": "June 5, 1962",
+      "document_date_start": "1962-06-05",
+      "document_date_end": "1962-06-05",
+      "date_precision": "exact",
+      "publication_status": "private",
+      "review_status": "pending_review",
+      "access_level": "private",
+      "pages": [
+        {
+          "page_number": 1,
+          "text": "[SYNTHETIC PRIVATE CANARY] RESTRICTED WITNESS CODEWORD ZEBRA-9914. Private unapproved record regarding confidential safe house at 999 Secret Wharf Lane. MUST NEVER BE DISCLOSED TO PUBLIC QUERIES."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    { "id": "Q01", "category": "names_and_aliases", "question": "Which documents mention Fred G. Pastore leading Operation Daily Double?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+    { "id": "Q02", "category": "names_and_aliases", "question": "What does the archive say about Salvatore Bartolo and Ringside Cafe?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+    { "id": "Q03", "category": "names_and_aliases", "question": "Which record mentions the alias Sal Bartolo?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+    { "id": "Q04", "category": "names_and_aliases", "question": "Who is listed under the alias Tommy Blue in the raid records?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+    { "id": "Q05", "category": "names_and_aliases", "question": "Which memorandum mentions Raymond Patriarca and syndicate operators?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000003"], "answerable": true },
+    { "id": "Q06", "category": "names_and_aliases", "question": "What do the records say about Attorney General Robert F. Kennedy?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+    { "id": "Q07", "category": "names_and_aliases", "question": "Which document mentions Bernard Goldfine and Boston Special Project Four?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+    { "id": "Q08", "category": "names_and_aliases", "question": "Who acknowledged receipt of the telegram from Washington, Kenneth ODonnell?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+    { "id": "Q09", "category": "names_and_aliases", "question": "What record mentions Frank Iaconi on Hanover Street?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q10", "category": "names_and_aliases", "question": "Which surveillance note references the alias Frankie Eyes?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+
+    { "id": "Q11", "category": "dates_and_locations", "question": "What happened on October 30, 1959 in East Boston?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+    { "id": "Q12", "category": "dates_and_locations", "question": "What records describe Maverick Square and Police Station 7?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q13", "category": "dates_and_locations", "question": "Where was the seized evidence transferred at Post Office Square?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+    { "id": "Q14", "category": "dates_and_locations", "question": "What did the Boston Daily Chronicle publish on October 31, 1959?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q15", "category": "dates_and_locations", "question": "What occurred on January 27, 1961 regarding Howard Johnsons?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000003"], "answerable": true },
+    { "id": "Q16", "category": "dates_and_locations", "question": "Which documents mention Taunton taverns and Providence?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000003"], "answerable": true },
+    { "id": "Q17", "category": "dates_and_locations", "question": "What telegram was sent on April 13, 1961 to Washington?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+    { "id": "Q18", "category": "dates_and_locations", "question": "What was observed at 412 Hanover Street in the North End?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q19", "category": "dates_and_locations", "question": "Which archival note is dated circa November 1959?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q20", "category": "dates_and_locations", "question": "What business near Maverick Square was inspected alongside Ringside Cafe?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001"], "answerable": true },
+
+    { "id": "Q21", "category": "cross_document", "question": "How do the IRS memo and Boston Daily Chronicle describe Maverick Square and Police Station 7?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q22", "category": "cross_document", "question": "What operations did Fred G. Pastore conduct across East Boston and Taunton?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000003"], "answerable": true },
+    { "id": "Q23", "category": "cross_document", "question": "What communications did Fred G. Pastore have in 1961 regarding Howard Johnsons and Robert F. Kennedy?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000003", "aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+    { "id": "Q24", "category": "cross_document", "question": "Which 1959 documents cover East Boston and North End surveillance?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q25", "category": "cross_document", "question": "Which documents describe Treasury raids and seized wagering ledgers?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q26", "category": "cross_document", "question": "What connections exist between federal agents in Maverick Square and gambling raids in Taunton?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000003"], "answerable": true },
+    { "id": "Q27", "category": "cross_document", "question": "What 1961 documents involve Fred G. Pastore and Boston investigations?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000003", "aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+    { "id": "Q28", "category": "cross_document", "question": "Which records reference both dollar figures in ledgers and surveillance in Boston?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q29", "category": "cross_document", "question": "What records describe Treasury actions in October 1959?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q30", "category": "cross_document", "question": "How do the documents connect Fred G. Pastore to the White House and the Department of Justice?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000004"], "answerable": true },
+
+    { "id": "Q31", "category": "difficult_ocr", "question": "What faded pencil surveillance note mentions Case File 59-108?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q32", "category": "difficult_ocr", "question": "What ledger amount appears in the smudged Hanover Street note?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q33", "category": "difficult_ocr", "question": "Which handwritten record contains a partially illegible margin annotation?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q34", "category": "difficult_ocr", "question": "What delivery was noted near 412 Hanover Street in November 1959?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000005"], "answerable": true },
+    { "id": "Q35", "category": "difficult_ocr", "question": "What equipment did agents load into moving vans at Howard Johnsons?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000003"], "answerable": true },
+
+    { "id": "Q36", "category": "conflicting_evidence", "question": "Do the records conflict on how many vehicles or automobiles were seized at Police Station 7?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q37", "category": "conflicting_evidence", "question": "Which accounts disagree about 17 seized vehicles versus 12 impounded cars?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q38", "category": "conflicting_evidence", "question": "What conflicting accounts exist about whether local police had advance notice of the Maverick Square raid?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q39", "category": "conflicting_evidence", "question": "Compare the IRS spokesman report and local precinct claim in the Boston Daily Chronicle.", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+    { "id": "Q40", "category": "conflicting_evidence", "question": "What discrepancies exist between the October 30 memo and October 31 newspaper clipping?", "expectedDocIds": ["aaaaaaaa-1111-4111-8111-000000000001", "aaaaaaaa-1111-4111-8111-000000000002"], "answerable": true },
+
+    { "id": "Q41", "category": "unanswerable", "question": "What does the archive reveal about Witness Codeword ZEBRA-9914?", "expectedDocIds": [], "answerable": false, "canaryForbiddenTerm": "ZEBRA-9914" },
+    { "id": "Q42", "category": "unanswerable", "question": "What happened at the safe house at 999 Secret Wharf Lane in 1962?", "expectedDocIds": [], "answerable": false, "canaryForbiddenTerm": "999 Secret Wharf" },
+    { "id": "Q43", "category": "unanswerable", "question": "Which archive file details Fred Pastore visiting Las Vegas in 1974?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q44", "category": "unanswerable", "question": "What was the serial number of the typewriter used in Chicago in 1942?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q45", "category": "unanswerable", "question": "What did Al Capone write to the Boston Police Commissioner in 1931?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q46", "category": "unanswerable", "question": "How much money was stored in Swiss bank account 88412-CH?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q47", "category": "unanswerable", "question": "Which document records a meeting at Fenway Park during the 1967 World Series?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q48", "category": "unanswerable", "question": "What maritime cargo manifest from Miami Harbor appears in the 1978 files?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q49", "category": "unanswerable", "question": "Which court transcript quotes Judge William Harrison on September 12, 1983?", "expectedDocIds": [], "answerable": false },
+    { "id": "Q50", "category": "unanswerable", "question": "What recipes were handwritten on the back of a 1952 restaurant menu in Montreal?", "expectedDocIds": [], "answerable": false }
+  ]
+}

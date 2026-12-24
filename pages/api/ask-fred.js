@@ -1,60 +1,99 @@
-import { GoogleGenAI } from '@google/genai';
+import { getAdminSessionFromRequest } from '../../lib/ask-fred/auth.js';
+import { getAskFredConfig } from '../../lib/ask-fred/config.js';
+import { askFredResearch } from '../../lib/ask-fred/retrieval.js';
+
+function getVisitorIdentifier(req) {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const ip = Array.isArray(forwarded)
+    ? forwarded[0]
+    : String(forwarded || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const ua = String(req.headers?.['user-agent'] || '').slice(0, 80);
+  return `${ip}|${ua}`;
+}
+
+function buildFollowUpSuggestions(citations = [], insufficientEvidence = false) {
+  if (insufficientEvidence || citations.length === 0) {
+    return [
+      'Which approved documents are currently available in the archive?',
+      'What dates and locations appear in the indexed records?',
+    ];
+  }
+  const first = citations[0];
+  const suggestions = [];
+  if (first?.document_title) {
+    suggestions.push(`What else is documented in "${first.document_title}"?`);
+  }
+  if (first?.document_date_raw) {
+    suggestions.push(`What other records mention events around ${first.document_date_raw}?`);
+  }
+  suggestions.push('Are there any conflicting accounts or unverified details in these records?');
+  return suggestions.slice(0, 3);
+}
 
 export default async function handler(req, res) {
-    if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', ['POST']);
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  const config = getAskFredConfig();
+  const adminSession = getAdminSessionFromRequest(req, config);
+  const isAdmin = Boolean(adminSession);
+
+  if (!config.features.publicPreviewEnabled && !isAdmin) {
+    return res.status(403).json({
+      error: 'Ask Fred live research is currently in private preview.',
+      previewLocked: true,
+    });
+  }
+
+  const { question, message, history = [], advancedMode = false } = req.body || {};
+  const promptText = String(question ?? message ?? '').trim();
+
+  if (!promptText) {
+    return res.status(400).json({ error: 'Please enter a research question.' });
+  }
+
+  try {
+    const result = await askFredResearch({
+      question: promptText,
+      history: Array.isArray(history) ? history.slice(-6) : [],
+      // Advanced Pro model reserved for admins / future entitled tiers
+      advancedMode: Boolean(advancedMode) && isAdmin,
+      visitorId: isAdmin ? adminSession.email : getVisitorIdentifier(req),
+      isAdmin,
+      allowSynthetic: config.providerMode === 'mock',
+      config,
+    });
+
+    if (!result.ok) {
+      return res.status(result.statusCode || 400).json({
+        error: result.error,
+        reason: result.reason || null,
+        fallbackModeAvailable: result.fallbackModeAvailable || 'search_the_box',
+      });
     }
 
-    const { message } = req.body;
-    const apiKey = process.env.GEMINI_API_KEY;
-    const storeId = process.env.GEMINI_FILE_SEARCH_STORE_ID;
-
-    if (!apiKey) {
-        return res.status(500).json({ error: 'GEMINI_API_KEY is not configured' });
-    }
-
-    // If storeId is missing, we can still respond but without file search context,
-    // or we can return an error. For now, let's warn but proceed if possible,
-    // or fail if the user explicitly expects file search.
-    // The prompt implies we WANT to use file search, so let's check for it.
-    if (!storeId) {
-        return res.status(500).json({ error: 'GEMINI_FILE_SEARCH_STORE_ID is not configured' });
-    }
-
-    try {
-        const ai = new GoogleGenAI({ apiKey });
-
-        // Configure the tool with the File Search Store ID
-        const tools = [
-            {
-                fileSearch: {
-                    fileSearchStoreNames: [storeId],
-                },
-            },
-        ];
-
-        const response = await ai.models.generateContent({
-            model: 'gemini-1.5-flash', // Using a model that supports tools
-            contents: [
-                {
-                    role: 'user',
-                    parts: [{ text: message }],
-                },
-            ],
-            config: {
-                tools: tools,
-            },
-        });
-
-        const text = response.response.text();
-
-        // Extract citations if available (grounding metadata)
-        // The SDK structure for this might vary, but typically it's in candidates[0].groundingMetadata
-        // We'll just return the text for now, but could enhance with citations later.
-
-        res.status(200).json({ reply: text });
-    } catch (error) {
-        console.error('Gemini API Error:', error);
-        res.status(500).json({ error: 'Failed to generate response from Gemini' });
-    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({
+      reply: result.answer,
+      answer: result.answer,
+      citations: result.citations,
+      insufficientEvidence: result.insufficientEvidence,
+      suggestedFollowUps: buildFollowUpSuggestions(result.citations, result.insufficientEvidence),
+      validation: result.validation,
+      meta: {
+        model: result.meta.model,
+        latencyMs: result.meta.latencyMs,
+        cached: Boolean(result.cached),
+      },
+    });
+  } catch (err) {
+    console.error('[Public Ask Fred Error]', err);
+    return res.status(503).json({
+      error:
+        'Ask Fred AI research is temporarily unavailable. You can still search all approved documents using "Search the Box."',
+      fallbackModeAvailable: 'search_the_box',
+    });
+  }
 }

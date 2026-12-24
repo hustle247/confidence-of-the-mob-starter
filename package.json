@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "postbuild": "next-sitemap",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/*.test.mjs",
+    "eval:ask-fred": "node scripts/run-ask-fred-eval.mjs",
+    "verify:backup": "node scripts/verify-archive-backup.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.30.0",

@@ -1,7 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Seo from "../components/Seo";
-import { PAGE_META } from "../lib/seo";
+import Image from 'next/image';
+import Seo from '../components/Seo';
+import { PAGE_META } from '../lib/seo';
+import AskFredChat from '../components/ask-fred/AskFredChat';
+import SearchTheBoxPanel from '../components/ask-fred/SearchTheBoxPanel';
 
 const SAMPLE_INTERROGATIONS = [
   {
@@ -12,14 +15,12 @@ const SAMPLE_INTERROGATIONS = [
       {
         label: 'Exhibit 031 · Boston Special Project Four (Goldfine Binder, 1959)',
         docId: '031_specialprojectfourbinder_1959-10-01',
-        driveId: '1L_vON8q0JqlfyGpsTr2PdVHsFRphorGc'
       },
       {
         label: 'Exhibit 001 · Investigative Procedures in Net Worth Cases (1955)',
         docId: '001_suggestionstogoafterracketeers_1955-05-11',
-        driveId: '1k3b0rRTqrBMrgzeEAykDfbP-g_o7QWGb'
-      }
-    ]
+      },
+    ],
   },
   {
     id: 'jfk-telegram-1961',
@@ -29,14 +30,12 @@ const SAMPLE_INTERROGATIONS = [
       {
         label: 'Exhibit 030 · Western Union Telegram to JFK & RFK (April 13, 1961)',
         docId: '030_Telegramtofjkrfk_1961-04-13',
-        driveId: '1zQJuzqUZA4MhTwwitqbptIFQOCrWdRRr'
       },
       {
         label: 'Exhibit 031 · Boston Special Project Four (Goldfine Binder)',
         docId: '031_specialprojectfourbinder_1959-10-01',
-        driveId: '1L_vON8q0JqlfyGpsTr2PdVHsFRphorGc'
-      }
-    ]
+      },
+    ],
   },
   {
     id: 'eliot-ness-boston',
@@ -46,59 +45,72 @@ const SAMPLE_INTERROGATIONS = [
       {
         label: 'Exhibit 034 · Howard Johnson\'s Gambling Raids Memo (Jan 27, 1961)',
         docId: '034_gambling_raid_howard_johnsons_1961-01-27',
-        driveId: '1TvkoImloJKgpiR_Vqc1XK7Gou2AF5vk5'
       },
       {
         label: 'Exhibit 009 · Confidential Magazine: The Raytheon Raid (1958)',
         docId: '009_confidentialmagazineraytheonraid_1958-04-05',
-        driveId: '1mfR4HtjH3_3OX09wbVFfBUL45LjsSrV_'
       },
       {
         label: 'Exhibit 025 · Evaluation of Boston Racketeers Dossier (1961)',
         docId: '025_evaluationofbostonracketeers_1961-03-10',
-        driveId: '1JEKq8YHbQwCUXWYE0HgqnMMRlRx3lAWA'
-      }
-    ]
-  }
+      },
+    ],
+  },
 ];
 
+const PUBLIC_PREVIEW_FLAG =
+  process.env.NEXT_PUBLIC_ASK_FRED_PUBLIC_PREVIEW_ENABLED === 'true';
+
 export default function AskFred() {
+  const [liveUnlocked, setLiveUnlocked] = useState(PUBLIC_PREVIEW_FLAG);
+  const [isAdminPreview, setIsAdminPreview] = useState(false);
+  const [researchMode, setResearchMode] = useState('ask_fred'); // 'ask_fred' | 'search_box'
+
+  // Pre-release static preview state (shown when public preview flag is false & non-admin)
   const [activeId, setActiveId] = useState(SAMPLE_INTERROGATIONS[0].id);
-  const [messages, setMessages] = useState([
+  const [sampleMessages, setSampleMessages] = useState([
     {
       role: 'assistant',
-      content: 'I am the digital archive of Supervisory Agent Fred G. Pastore. I have indexed the declassified IRS case files, wiretap logs, and internal Treasury memos from "The Box." Select a sample interrogation below to inspect the evidence.',
-      citations: []
+      content:
+        'I am the Ask Fred AI research assistant for the archive of Supervisory Agent Fred G. Pastore. Select a sample interrogation below to inspect the declassified records from "The Box."',
+      citations: [],
     },
-    {
-      role: 'user',
-      content: SAMPLE_INTERROGATIONS[0].question
-    },
+    { role: 'user', content: SAMPLE_INTERROGATIONS[0].question },
     {
       role: 'assistant',
       content: SAMPLE_INTERROGATIONS[0].answer,
-      citations: SAMPLE_INTERROGATIONS[0].citations
-    }
+      citations: SAMPLE_INTERROGATIONS[0].citations,
+    },
   ]);
-  const messagesEndRef = useRef(null);
 
-  const handleSelectQuestion = (item) => {
+  useEffect(() => {
+    if (PUBLIC_PREVIEW_FLAG) {
+      setLiveUnlocked(true);
+      return;
+    }
+    // Allow signed-in administrator to test the live research experience in private preview
+    fetch('/api/admin/archive/auth')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.authenticated) {
+          setLiveUnlocked(true);
+          setIsAdminPreview(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSelectSample = (item) => {
     setActiveId(item.id);
-    setMessages([
+    setSampleMessages([
       {
         role: 'assistant',
-        content: 'I am the digital archive of Supervisory Agent Fred G. Pastore. I have indexed the declassified IRS case files, wiretap logs, and internal Treasury memos from "The Box." Select a sample interrogation below to inspect the evidence.',
-        citations: []
+        content:
+          'I am the Ask Fred AI research assistant for the archive of Supervisory Agent Fred G. Pastore. Select a sample interrogation below to inspect the declassified records from "The Box."',
+        citations: [],
       },
-      {
-        role: 'user',
-        content: item.question
-      },
-      {
-        role: 'assistant',
-        content: item.answer,
-        citations: item.citations
-      }
+      { role: 'user', content: item.question },
+      { role: 'assistant', content: item.answer, citations: item.citations },
     ]);
   };
 
@@ -115,132 +127,221 @@ export default function AskFred() {
 
   return (
     <>
-      <Seo meta={PAGE_META["/ask-fred"]} />
+      <Seo meta={PAGE_META['/ask-fred']} />
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-14 md:py-20">
-        <div className="text-center mb-10">
-          <span className="stamp mb-4 text-[0.8rem]">Digital Interrogation · Preview Mode</span>
-          <h1 className="font-display font-black text-[clamp(2.1rem,4.5vw,3.3rem)] leading-[1.06] my-3 text-text">
-            Ask Fred&apos;s Files
-          </h1>
-          <p className="text-text-dim max-w-xl mx-auto text-[1.02rem]">
-            An AI archive trained directly on seventy-year-old IRS intelligence reports, wiretap logs, and correspondence from &ldquo;The Box.&rdquo;
-          </p>
-        </div>
-
-        {/* Sample Interrogation Question Pills */}
-        <div className="mb-6">
-          <p className="font-type text-[0.72rem] tracking-[0.18em] text-paper-dim uppercase mb-3 text-center sm:text-left">
-            // Select a Sample Interrogation to Inspect the Record:
-          </p>
-          <div className="flex flex-wrap gap-2.5 justify-center sm:justify-start" role="tablist" aria-label="Sample archive questions">
-            {SAMPLE_INTERROGATIONS.map((item) => {
-              const isSelected = activeId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectQuestion(item)}
-                  aria-pressed={isSelected}
-                  className={`font-type text-[0.76rem] tracking-[0.06em] text-left px-4 py-2.5 rounded-[4px] border transition-all duration-150 cursor-pointer ${
-                    isSelected
-                      ? 'bg-stamp border-stamp text-white shadow-[0_6px_20px_-6px_#c8372d99]'
-                      : 'bg-ink-2 border-rule text-paper-dim hover:border-paper-dim hover:text-text'
-                  }`}
-                >
-                  <span className="mr-1.5 opacity-80">›</span>
-                  {item.question}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Terminal / Case File Interrogation Window */}
-        <div className="bg-ink-2 rounded-[6px] border border-rule shadow-[0_25px_60px_-15px_#000e] overflow-hidden flex flex-col">
-          {/* Terminal Top Bar */}
-          <div className="bg-[#0d0b0a] px-5 py-3 border-b border-rule flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2.5 font-type text-[0.68rem] tracking-[0.18em] text-text-dim uppercase">
-              <span className="inline-block w-2 h-2 rounded-full bg-stamp animate-pulse"></span>
-              <span>ASK FRED TERMINAL · CONNECTED TO CASE ARCHIVE</span>
+      <main className="max-w-[1060px] mx-auto px-4 sm:px-6 py-12 md:py-16 space-y-10">
+        {/* Cinematic Archival Hero */}
+        <section className="grid grid-cols-1 md:grid-cols-[1.3fr_0.7fr] gap-8 items-center border-b border-rule pb-10">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5 mb-3">
+              <span className="stamp text-[0.76rem]">
+                {liveUnlocked ? 'Historical Research Archive' : 'Digital Archive · Private Preview'}
+              </span>
+              {isAdminPreview && (
+                <span className="px-2.5 py-0.5 rounded bg-paper/15 border border-paper-dim/50 font-type text-[0.65rem] uppercase text-paper">
+                  Admin Private Preview Active
+                </span>
+              )}
             </div>
-            <span className="font-type text-[0.65rem] tracking-[0.14em] text-paper-dim uppercase">
-              CLEARANCE: PRE-RELEASE SAMPLE
-            </span>
+
+            <h1 className="font-display font-black text-[clamp(2.4rem,5vw,3.8rem)] leading-[1.02] tracking-[-0.02em] text-text">
+              ASK FRED
+            </h1>
+            <p className="font-display font-bold text-lg sm:text-xl text-paper-dim mt-3 leading-snug">
+              Explore the documents, people and events inside Fred G. Pastore&apos;s original archive.
+            </p>
+            <p className="text-text-dim text-[0.98rem] mt-3 leading-relaxed max-w-2xl">
+              For decades, a collection of documents remained inside a Florida citrus box. Now, you
+              can explore the records, investigate connections and uncover the stories within them.
+            </p>
+
+            {/* Clear AI Research Assistant Disclosure */}
+            <p className="mt-4 pt-3 border-t border-rule/70 font-type text-[0.7rem] text-text-dim leading-relaxed">
+              DISCLOSURE: Ask Fred is an AI-powered historical research assistant grounded in
+              approved archival materials from Fred G. Pastore&apos;s collection. Responses are
+              AI-generated research summaries with source citations — not Fred G. Pastore himself
+              or his personal words.
+            </p>
           </div>
 
-          {/* Messages Area */}
-          <div className="p-6 sm:p-8 space-y-6">
-            {messages.map((msg, idx) => (
-              <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[92%] sm:max-w-[85%] p-5 rounded-[4px] ${
-                    msg.role === 'user'
-                      ? 'bg-stamp text-white font-display font-bold text-[0.98rem] tracking-[0.01em]'
-                      : 'bg-ink text-text font-type text-[0.86rem] leading-[1.75] border border-rule'
+          <div className="relative rounded-[6px] overflow-hidden border border-rule shadow-2xl aspect-[4/3] bg-ink-2">
+            <Image
+              src="/images/thebox.jpg"
+              alt="The original Florida citrus box holding Fred G. Pastore's historical archive"
+              fill
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, 360px"
+            />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/70 to-transparent p-3.5">
+              <span className="font-type text-[0.64rem] tracking-[0.16em] uppercase text-paper">
+                Original Archive · The Florida Citrus Box
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* LIVE TWO-MODE RESEARCH EXPERIENCE (Feature Flagged / Admin Preview) */}
+        {liveUnlocked ? (
+          <div className="space-y-6">
+            {/* Mode Switcher */}
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4"
+              role="tablist"
+              aria-label="Archive research modes"
+            >
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={researchMode === 'ask_fred'}
+                  onClick={() => setResearchMode('ask_fred')}
+                  className={`px-5 py-2.5 rounded-[4px] font-type text-xs uppercase tracking-[0.14em] border transition cursor-pointer ${
+                    researchMode === 'ask_fred'
+                      ? 'bg-stamp border-stamp text-white shadow-[0_6px_20px_-6px_#c8372d99]'
+                      : 'bg-ink-2 border-rule text-paper-dim hover:text-text hover:border-paper-dim'
                   }`}
                 >
-                  {msg.role === 'assistant' && (
-                    <div className="text-[0.68rem] tracking-[0.18em] text-stamp uppercase mb-2">
-                      FRED&apos;S FILES › ARCHIVAL RESPONSE
-                    </div>
-                  )}
-                  {msg.role === 'user' && (
-                    <div className="text-[0.65rem] tracking-[0.18em] text-white/80 font-type uppercase mb-1 font-normal">
-                      INTERROGATOR QUERY ›
-                    </div>
-                  )}
-                  <p className="whitespace-pre-line">{msg.content}</p>
+                  Mode A · Ask Fred (AI Research)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={researchMode === 'search_box'}
+                  onClick={() => setResearchMode('search_box')}
+                  className={`px-5 py-2.5 rounded-[4px] font-type text-xs uppercase tracking-[0.14em] border transition cursor-pointer ${
+                    researchMode === 'search_box'
+                      ? 'bg-stamp border-stamp text-white shadow-[0_6px_20px_-6px_#c8372d99]'
+                      : 'bg-ink-2 border-rule text-paper-dim hover:text-text hover:border-paper-dim'
+                  }`}
+                >
+                  Mode B · Search the Box (Full Archive)
+                </button>
+              </div>
 
-                  {msg.citations && msg.citations.length > 0 && (
-                    <div className="mt-5 pt-4 border-t border-rule/80">
-                      <span className="block text-[0.68rem] tracking-[0.16em] text-paper-dim uppercase mb-2.5">
-                        Verified Source Documents Cited:
-                      </span>
-                      <div className="flex flex-col sm:flex-row flex-wrap gap-2">
-                        {msg.citations.map((cite) => (
-                          <Link
-                            key={cite.docId}
-                            href={`/documents/${cite.docId}`}
-                            className="inline-flex items-center gap-2 bg-ink-2 border border-rule hover:border-stamp text-paper px-3 py-1.5 rounded-[3px] text-[0.74rem] transition-colors"
-                          >
-                            <span className="text-stamp">■</span>
-                            <span>{cite.label}</span>
-                            <span className="text-stamp ml-1">→</span>
-                          </Link>
-                        ))}
+              {isAdminPreview && (
+                <Link
+                  href="/admin/archive"
+                  className="font-type text-[0.7rem] uppercase text-paper-dim hover:text-paper underline"
+                >
+                  Manage Archive →
+                </Link>
+              )}
+            </div>
+
+            {researchMode === 'ask_fred' ? (
+              <AskFredChat onSwitchToSearch={() => setResearchMode('search_box')} />
+            ) : (
+              <SearchTheBoxPanel />
+            )}
+          </div>
+        ) : (
+          /* PRE-RELEASE STATIC PREVIEW (Preserved while ASK_FRED_PUBLIC_PREVIEW_ENABLED=false) */
+          <div className="space-y-6">
+            <div>
+              <p className="font-type text-[0.72rem] tracking-[0.18em] text-paper-dim uppercase mb-3">
+                // Select a Sample Research Query to Inspect the Record:
+              </p>
+              <div className="flex flex-wrap gap-2.5" role="tablist" aria-label="Sample archive questions">
+                {SAMPLE_INTERROGATIONS.map((item) => {
+                  const isSelected = activeId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectSample(item)}
+                      aria-pressed={isSelected}
+                      className={`font-type text-[0.76rem] tracking-[0.06em] text-left px-4 py-2.5 rounded-[4px] border transition-all duration-150 cursor-pointer ${
+                        isSelected
+                          ? 'bg-stamp border-stamp text-white shadow-[0_6px_20px_-6px_#c8372d99]'
+                          : 'bg-ink-2 border-rule text-paper-dim hover:border-paper-dim hover:text-text'
+                      }`}
+                    >
+                      <span className="mr-1.5 opacity-80">›</span>
+                      {item.question}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-ink-2 rounded-[6px] border border-rule shadow-[0_25px_60px_-15px_#000e] overflow-hidden flex flex-col">
+              <div className="bg-[#0d0b0a] px-5 py-3 border-b border-rule flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2.5 font-type text-[0.68rem] tracking-[0.18em] text-text-dim uppercase">
+                  <span className="inline-block w-2 h-2 rounded-full bg-stamp animate-pulse"></span>
+                  <span>ASK FRED ARCHIVE · PRE-RELEASE SAMPLE</span>
+                </div>
+                <span className="font-type text-[0.65rem] tracking-[0.14em] text-paper-dim uppercase">
+                  PRIVATE BETA IN PROGRESS
+                </span>
+              </div>
+
+              <div className="p-6 sm:p-8 space-y-6">
+                {sampleMessages.map((msg, idx) => (
+                  <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      className={`max-w-[92%] sm:max-w-[85%] p-5 rounded-[4px] ${
+                        msg.role === 'user'
+                          ? 'bg-stamp text-white font-display font-bold text-[0.98rem]'
+                          : 'bg-ink text-text font-type text-[0.86rem] leading-[1.75] border border-rule'
+                      }`}
+                    >
+                      <div
+                        className={`text-[0.65rem] tracking-[0.18em] uppercase mb-1.5 ${
+                          msg.role === 'user' ? 'text-white/80 font-type font-normal' : 'text-stamp'
+                        }`}
+                      >
+                        {msg.role === 'user' ? 'RESEARCH QUERY ›' : 'ARCHIVAL SAMPLE ›'}
                       </div>
+                      <p className="whitespace-pre-line">{msg.content}</p>
+
+                      {msg.citations?.length > 0 && (
+                        <div className="mt-5 pt-4 border-t border-rule/80">
+                          <span className="block text-[0.68rem] tracking-[0.16em] text-paper-dim uppercase mb-2.5">
+                            Verified Source Documents Cited:
+                          </span>
+                          <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+                            {msg.citations.map((cite) => (
+                              <Link
+                                key={cite.docId}
+                                href={`/documents/${cite.docId}`}
+                                className="inline-flex items-center gap-2 bg-ink-2 border border-rule hover:border-stamp text-paper px-3 py-1.5 rounded-[3px] text-[0.74rem] transition-colors"
+                              >
+                                <span className="text-stamp">■</span>
+                                <span>{cite.label}</span>
+                                <span className="text-stamp ml-1">→</span>
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-6 sm:p-8 bg-[#0d0b0a] border-t border-rule">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                  <div>
+                    <span className="font-type text-[0.7rem] tracking-[0.18em] text-stamp uppercase block mb-1">
+                      // ARCHIVE STATUS: DIGITIZING &amp; VERIFYING RECORDS //
+                    </span>
+                    <p className="font-display font-bold text-text text-base sm:text-lg leading-snug">
+                      Full AI Research &amp; Search the Box Launching Soon — Enter your email below for early access when the archive opens
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={scrollToSignup}
+                    className="btn btn-primary shrink-0 w-full md:w-auto cursor-pointer"
+                  >
+                    Get Early Access →
+                  </button>
                 </div>
               </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Focused Callout Replacing Static Coming Soon Dead-End */}
-          <div className="p-6 sm:p-8 bg-[#0d0b0a] border-t border-rule">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-              <div>
-                <span className="font-type text-[0.7rem] tracking-[0.18em] text-stamp uppercase block mb-1">
-                  // TERMINAL STATUS: COMPILING FULL EVIDENCE INDEX //
-                </span>
-                <p className="font-display font-bold text-text text-base sm:text-lg leading-snug">
-                  Full AI Archive Interrogation Launching Soon — Enter your email below to get early access credentials when the terminal goes live
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={scrollToSignup}
-                className="btn btn-primary shrink-0 w-full md:w-auto"
-              >
-                Get Early Access →
-              </button>
             </div>
           </div>
-        </div>
+        )}
       </main>
     </>
   );
 }
-

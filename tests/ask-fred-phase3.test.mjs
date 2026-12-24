@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+import { getAskFredConfig } from '../lib/ask-fred/config.js';
+import { getDashboardOverview } from '../lib/ask-fred/db.js';
+import { rebuildEntireSearchIndex } from '../lib/ask-fred/file-search.js';
+import { signLocalStorageToken } from '../lib/ask-fred/storage.js';
+import askFredHandler from '../pages/api/ask-fred.js';
+import searchHandler from '../pages/api/archive/search.js';
+import docViewerHandler from '../pages/api/archive/document/[id].js';
+import publicFileHandler from '../pages/api/archive/file.js';
+import feedbackHandler from '../pages/api/archive/feedback.js';
+
+function createMockRes() {
+  const headers = {};
+  let statusCode = 200;
+  let body = null;
+  return {
+    setHeader(k, v) {
+      headers[k.toLowerCase()] = v;
+    },
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(data) {
+      body = data;
+      return this;
+    },
+    send(data) {
+      body = data;
+      return this;
+    },
+    get statusCode() {
+      return statusCode;
+    },
+    get body() {
+      return body;
+    },
+    get headers() {
+      return headers;
+    },
+  };
+}
+
+const APPROVED_DOC_ID = '22222222-2222-4222-8222-222222222201';
+const PRIVATE_DOC_ID = '22222222-2222-4222-8222-222222222202';
+
+test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and serve verified Mode A, Mode B, Viewer & Feedback', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-fred-p3-'));
+  process.env.ASK_FRED_PROVIDER_MODE = 'mock';
+  process.env.ASK_FRED_LOCAL_DATA_DIR = tmpDir;
+  process.env.ASK_FRED_SESSION_SECRET = 'phase3-test-secret-0123456789abcdef0123456789abcdef';
+  process.env.ASK_FRED_DAILY_SPEND_CAP_USD = '5.00';
+  process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
+
+  try {
+    const config = getAskFredConfig();
+    await getDashboardOverview(config);
+    await rebuildEntireSearchIndex({ actorEmail: 'admin@confidenceofthemob.com', config });
+
+    // 1. When public preview flag is false and caller is not admin -> 403 locked
+    const lockedAsk = createMockRes();
+    await askFredHandler(
+      { method: 'POST', headers: {}, body: { question: 'Maverick Square?' } },
+      lockedAsk
+    );
+    assert.equal(lockedAsk.statusCode, 403);
+
+    const lockedSearch = createMockRes();
+    await searchHandler({ method: 'GET', headers: {}, query: { q: 'Maverick' } }, lockedSearch);
+    assert.equal(lockedSearch.statusCode, 403);
+
+    const lockedDoc = createMockRes();
+    await docViewerHandler(
+      { method: 'GET', headers: {}, query: { id: APPROVED_DOC_ID } },
+      lockedDoc
+    );
+    assert.equal(lockedDoc.statusCode, 403);
+
+    // 2. Enable public preview flag -> Mode A, Mode B, and Viewer operate cleanly
+    process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'true';
+
+    const askRes = createMockRes();
+    await askFredHandler(
+      {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.10', 'user-agent': 'TestBrowser/1.0' },
+        body: { question: 'What do the records say about Maverick Square in East Boston?' },
+      },
+      askRes
+    );
+    assert.equal(askRes.statusCode, 200);
+    assert.equal(askRes.body.insufficientEvidence, false);
+    assert.ok(askRes.body.citations.length >= 1);
+    assert.equal(askRes.body.citations[0].document_id, APPROVED_DOC_ID);
+    assert.ok(Array.isArray(askRes.body.suggestedFollowUps));
+
+    // Mode B Search the Box
+    const searchRes = createMockRes();
+    await searchHandler(
+      { method: 'GET', headers: {}, query: { q: '"Maverick Square"', fuzzy: 'false' } },
+      searchRes
+    );
+    assert.equal(searchRes.statusCode, 200);
+    assert.equal(searchRes.body.exactCount, 1);
+    assert.equal(searchRes.body.results[0].document_id, APPROVED_DOC_ID);
+
+    // Document Viewer API: returns approved doc, strips raw_ocr_text, returns 404 for private doc
+    const docRes = createMockRes();
+    await docViewerHandler(
+      { method: 'GET', headers: {}, query: { id: APPROVED_DOC_ID } },
+      docRes
+    );
+    assert.equal(docRes.statusCode, 200);
+    assert.equal(docRes.body.document.id, APPROVED_DOC_ID);
+    assert.equal(docRes.body.pages.length, 2);
+    assert.equal(docRes.body.pages[0].raw_ocr_text, undefined);
+    assert.ok(docRes.body.pages[0].approved_transcription);
+
+    const privateDocRes = createMockRes();
+    await docViewerHandler(
+      { method: 'GET', headers: {}, query: { id: PRIVATE_DOC_ID } },
+      privateDocRes
+    );
+    assert.equal(privateDocRes.statusCode, 404);
+
+    // Public file streamer strictly blocks original/ and ocr/ paths even if token crafted
+    const forbiddenToken = signLocalStorageToken(
+      {
+        action: 'public_read',
+        visibility: 'public',
+        objectPath: `archive/${APPROVED_DOC_ID}/original/original.txt`,
+      },
+      300,
+      getAskFredConfig()
+    );
+    const forbiddenFileRes = createMockRes();
+    await publicFileHandler(
+      { method: 'GET', headers: {}, query: { token: forbiddenToken } },
+      forbiddenFileRes
+    );
+    assert.equal(forbiddenFileRes.statusCode, 403);
+
+    // Feedback API validates rating and saves feedback
+    const fbRes = createMockRes();
+    await feedbackHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { rating: 'helpful', question: 'What happened at Maverick Square?' },
+      },
+      fbRes
+    );
+    assert.equal(fbRes.statusCode, 201);
+    assert.equal(fbRes.body.ok, true);
+  } finally {
+    process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
