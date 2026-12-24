@@ -32,15 +32,19 @@ export default async function handler(req, res) {
     const { email, password } = req.body || {};
     const authResult = await authenticateAdminCredentials(email, password, config);
     if (!authResult.ok) {
-      await appendAuditLog(
-        {
-          actor_email: String(email || 'unknown').toLowerCase(),
-          action: 'admin.login_failed',
-          resource_type: 'auth',
-          ip_address: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || null,
-        },
-        config
-      );
+      try {
+        await appendAuditLog(
+          {
+            actor_email: String(email || 'unknown').toLowerCase(),
+            action: 'admin.login_failed',
+            resource_type: 'auth',
+            ip_address: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || null,
+          },
+          config
+        );
+      } catch (auditErr) {
+        console.warn('[Admin Auth] Audit log skipped on login_failed:', auditErr.message);
+      }
       return res.status(401).json({ error: authResult.error });
     }
 
@@ -50,16 +54,20 @@ export default async function handler(req, res) {
     );
     setAdminSessionCookie(res, token, config);
 
-    await appendAuditLog(
-      {
-        actor_email: authResult.email,
-        action: 'admin.login_succeeded',
-        resource_type: 'auth',
-        details: { provider: authResult.provider },
-        ip_address: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || null,
-      },
-      config
-    );
+    try {
+      await appendAuditLog(
+        {
+          actor_email: authResult.email,
+          action: 'admin.login_succeeded',
+          resource_type: 'auth',
+          details: { provider: authResult.provider },
+          ip_address: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || null,
+        },
+        config
+      );
+    } catch (auditErr) {
+      console.warn('[Admin Auth] Audit log skipped on login_succeeded:', auditErr.message);
+    }
 
     return res.status(200).json({
       authenticated: true,
