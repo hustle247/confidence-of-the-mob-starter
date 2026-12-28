@@ -12,6 +12,7 @@ import { getAskFredConfig } from '../lib/ask-fred/config.js';
 import { getDashboardOverview, getDocumentById } from '../lib/ask-fred/db.js';
 import {
   indexDocument,
+  prepareIndexableDocumentPayload,
   rebuildEntireSearchIndex,
   removeDocumentFromIndex,
 } from '../lib/ask-fred/file-search.js';
@@ -248,4 +249,68 @@ test('Daily spend cap halts AI queries gracefully while Mode B Search the Box st
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Chunk anchors repeat inside long pages and citation excerpts quote approved transcription over boilerplate or AI summary', () => {
+  const docId = '5f04ca0b-9dde-44d1-8cae-8610d0004d1a';
+  const pageId = '11111111-2222-3333-4444-555555555555';
+  const longTranscription = [
+    'WESTERN UNION DOMESTIC SERVICE Check the class of service desired, otherwise this message will be sent at the full rate DAY LETTER NIGHT LETTER W. P. MARSHALL PRESIDENT.',
+    ' '.repeat(1) + 'Archive filler context '.repeat(35),
+    'April 13, 1961. Robert F. Kennedy, Attorney General, Washington DC. Requesting immediate personal meeting regarding organized crime investigation in East Boston and interference in federal tax cases. Fred G. Pastore.',
+  ].join('\n');
+
+  const doc = {
+    id: docId,
+    display_title: 'Telegram to Robert F. Kennedy',
+    description: 'AI SUMMARY TEXT THAT MUST NEVER APPEAR AS A CITATION EXCERPT.',
+    document_type: 'personal_letter',
+    source_classification: 'original_archive_document',
+    document_date_raw: '1961-04-13',
+    publication_status: 'published',
+    review_status: 'approved',
+    access_level: 'public',
+    version_number: 5,
+  };
+  const page = {
+    id: pageId,
+    document_id: docId,
+    page_number: 1,
+    is_published: true,
+    approved_transcription: longTranscription,
+  };
+
+  // 1. Repeated anchors inside long page text so mid-page chunks keep DOC_ID + PAGE_NUM
+  const payload = prepareIndexableDocumentPayload(doc, [page]);
+  const markerMatches = payload.fullText.match(
+    new RegExp(`\\[\\[DOC_ID:${docId} \\| PAGE_NUM:1 \\| PAGE_ID:${pageId}\\]\\]`, 'g')
+  );
+  assert.ok(markerMatches && markerMatches.length >= 2, 'Expected repeated anchors on long page');
+  assert.ok(
+    payload.customMetadata.some((m) => m.key === 'document_id' && m.stringValue === docId),
+    'Expected document_id in customMetadata'
+  );
+
+  // 2. Citation excerpt quotes the supporting passage from approved_transcription, never doc.description or Western Union boilerplate
+  const validated = validateCitationsAndQuotes({
+    answerText:
+      'Fred G. Pastore sent a telegram to Attorney General Robert F. Kennedy requesting an immediate personal meeting about organized crime in East Boston.',
+    retrievedChunks: [
+      {
+        documentId: docId,
+        pageNumber: 1,
+        text: 'VICE Check the class of service desired, otherwise the message will be sent at the full rate',
+      },
+    ],
+    approvedCorpus: [{ document: doc, pages: [page] }],
+  });
+
+  assert.equal(validated.citations.length, 1);
+  const excerpt = validated.citations[0].excerpt;
+  assert.ok(!excerpt.includes('AI SUMMARY TEXT'), 'Excerpt must never quote doc.description');
+  assert.ok(!/check the class of service/i.test(excerpt), 'Excerpt should avoid Western Union boilerplate');
+  assert.ok(
+    excerpt.includes('Robert F. Kennedy') || excerpt.includes('East Boston'),
+    `Expected supporting transcription passage, got: ${excerpt}`
+  );
 });
