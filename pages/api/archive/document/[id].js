@@ -36,25 +36,36 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'Approved public document not found.' });
     }
 
-    // Issue short-lived signed URLs for APPROVED PUBLIC page derivatives ONLY
+    // Issue short-lived signed URLs for APPROVED PUBLIC scan derivatives ONLY
+    let approvedPdfUrl = null;
     const pagesWithUrls = await Promise.all(
       result.pages.map(async (page) => {
         let imageUrl = null;
-        if (page.public_image_path) {
+        const pubPath = page.public_image_path || '';
+        const isPdfAsset = pubPath.toLowerCase().endsWith('.pdf');
+
+        if (pubPath) {
+          let signed = null;
           if (config.providers.useGcs) {
-            imageUrl = await createSignedReadUrl({
-              objectPath: page.public_image_path,
+            signed = await createSignedReadUrl({
+              objectPath: pubPath,
               visibility: 'public',
               expiresInSeconds: 300,
               config,
             });
           } else {
             const token = signLocalStorageToken(
-              { action: 'public_read', objectPath: page.public_image_path, visibility: 'public' },
+              { action: 'public_read', objectPath: pubPath, visibility: 'public' },
               300,
               config
             );
-            imageUrl = `/api/archive/file?token=${encodeURIComponent(token)}`;
+            signed = `/api/archive/file?token=${encodeURIComponent(token)}`;
+          }
+
+          if (isPdfAsset) {
+            if (!approvedPdfUrl) approvedPdfUrl = signed;
+          } else {
+            imageUrl = signed;
           }
         }
         return {
@@ -69,7 +80,10 @@ export default async function handler(req, res) {
 
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
-      document: result.document,
+      document: {
+        ...result.document,
+        approved_pdf_url: approvedPdfUrl,
+      },
       pages: pagesWithUrls,
     });
   } catch (err) {

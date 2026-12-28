@@ -242,8 +242,15 @@ export default function ArchiveDocumentViewerPage() {
                 }`}
               >
                 {viewMode !== 'transcription' && (
-                  <div className="bg-[#110e0c] border border-rule rounded-[6px] p-4 overflow-auto max-h-[78vh]">
-                    {activePage.image_url ? (
+                  <div className="bg-[#110e0c] border border-rule rounded-[6px] p-4 overflow-auto max-h-[78vh] flex flex-col">
+                    {doc.approved_pdf_url ? (
+                      <iframe
+                        key={`${doc.id}-p${activePage.page_number}`}
+                        src={`${doc.approved_pdf_url}#page=${activePage.page_number}&view=FitH`}
+                        title={`${doc.display_title} — Page ${activePage.page_number} archival scan`}
+                        className="w-full flex-1 min-h-[68vh] rounded border border-rule bg-[#1a1613]"
+                      />
+                    ) : activePage.image_url ? (
                       <div className="flex justify-center">
                         <img
                           src={activePage.image_url}
@@ -254,7 +261,7 @@ export default function ArchiveDocumentViewerPage() {
                       </div>
                     ) : (
                       <div className="py-16 text-center text-sm text-text-dim font-type">
-                        Scan image preview is unavailable for this page — view approved transcription.
+                        Original scan image is not attached to this text document — view the approved transcription.
                       </div>
                     )}
                   </div>
