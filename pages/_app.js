@@ -9,26 +9,37 @@ import '../styles/globals.css';
 import Layout from '../components/Layout';
 import { Analytics } from "@vercel/analytics/next";
 import { RETAILERS } from "../lib/retailers";
-import { Libre_Franklin, Source_Serif_4, Special_Elite } from 'next/font/google';
+import localFont from 'next/font/local';
 
-const libreFranklin = Libre_Franklin({
-  subsets: ['latin'],
-  weight: ['500', '700', '900'],
+const libreFranklin = localFont({
+  src: '../styles/fonts/libre-franklin-latin.woff2',
+  weight: '500 900',
+  style: 'normal',
   display: 'swap',
   variable: '--font-display',
 });
 
-const sourceSerif4 = Source_Serif_4({
-  subsets: ['latin'],
-  weight: ['400', '600'],
-  style: ['normal', 'italic'],
+const sourceSerif4 = localFont({
+  src: [
+    {
+      path: '../styles/fonts/source-serif-4-latin.woff2',
+      weight: '400 600',
+      style: 'normal',
+    },
+    {
+      path: '../styles/fonts/source-serif-4-latin-italic.woff2',
+      weight: '400 600',
+      style: 'italic',
+    },
+  ],
   display: 'swap',
   variable: '--font-body',
 });
 
-const specialElite = Special_Elite({
-  subsets: ['latin'],
-  weight: ['400'],
+const specialElite = localFont({
+  src: '../styles/fonts/special-elite-latin.woff2',
+  weight: '400',
+  style: 'normal',
   display: 'swap',
   variable: '--font-type',
 });

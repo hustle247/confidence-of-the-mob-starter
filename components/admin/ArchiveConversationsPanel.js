@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { READER_INTEREST_REASONS } from '../../lib/ask-fred/constants';
+import SafeMarkdown from '../ask-fred/SafeMarkdown';
 
 const REASON_LABELS = Object.fromEntries(READER_INTEREST_REASONS.map((r) => [r.value, r.label]));
 
@@ -175,8 +176,8 @@ export default function ArchiveConversationsPanel() {
                 <div className="font-type text-[0.64rem] uppercase tracking-[0.12em] text-paper-dim mb-1">
                   Ask Fred Output
                 </div>
-                <div className="bg-ink border border-rule rounded p-3.5 text-sm text-text whitespace-pre-wrap leading-relaxed">
-                  {entry.answer}
+                <div className="bg-ink border border-rule rounded p-3.5 text-sm text-text leading-relaxed">
+                  <SafeMarkdown content={entry.answer} />
                 </div>
               </div>
 

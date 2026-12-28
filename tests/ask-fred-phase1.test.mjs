@@ -32,7 +32,12 @@ import {
 import { executeProcessingJob, saveDocumentReview } from '../lib/ask-fred/pipeline.js';
 import { extractNativeText } from '../lib/ask-fred/processors/native-text.js';
 import { detectDiscrepancies } from '../lib/ask-fred/processors/vision-review.js';
-import { applyRedactionsToMetadata, applyRedactionsToText } from '../lib/ask-fred/redaction.js';
+import {
+  applyRedactionsToMetadata,
+  applyRedactionsToText,
+  burnRedactionsIntoPdf,
+  findRedactionBoxesForPage,
+} from '../lib/ask-fred/redaction.js';
 import { getArchivePaths, readObject, writeOriginalImmutable } from '../lib/ask-fred/storage.js';
 
 function createTempTestConfig() {
@@ -385,4 +390,39 @@ test('Document AI Async Batch OCR routing, numeric shard sorting, and multi-shar
   assert.equal(parsed.pages[0].text, 'Page one text here.');
   assert.equal(parsed.pages[1].page_number, 2);
   assert.equal(parsed.pages[1].text, 'Page two text here.');
+});
+
+test('Visual PDF redaction matches Document AI word_boxes and burns black bars into public PDF copy', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  doc.addPage([612, 792]);
+  const rawPdf = Buffer.from(await doc.save());
+
+  const wordBoxes = [
+    { text: 'Address:', vertices: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }, { x: 0.2, y: 0.22 }, { x: 0.1, y: 0.22 }] },
+    { text: '123', vertices: [{ x: 0.21, y: 0.2 }, { x: 0.25, y: 0.2 }, { x: 0.25, y: 0.22 }, { x: 0.21, y: 0.22 }] },
+    { text: 'Meridian', vertices: [{ x: 0.26, y: 0.2 }, { x: 0.36, y: 0.2 }, { x: 0.36, y: 0.22 }, { x: 0.26, y: 0.22 }] },
+    { text: 'St.', vertices: [{ x: 0.37, y: 0.2 }, { x: 0.41, y: 0.2 }, { x: 0.41, y: 0.22 }, { x: 0.37, y: 0.22 }] },
+  ];
+
+  const boxes = findRedactionBoxesForPage(wordBoxes, ['123 Meridian St.']);
+  assert.equal(boxes.length, 1);
+  assert.ok(boxes[0].minX >= 0.2 && boxes[0].maxX >= 0.4);
+
+  const burned = await burnRedactionsIntoPdf(
+    rawPdf,
+    [
+      {
+        page_number: 1,
+        raw_ocr_text: 'Address: 123 Meridian St. Boston',
+        approved_transcription: 'Address: [REDACTED] Boston',
+        word_boxes: wordBoxes,
+      },
+    ],
+    { sensitivityFlags: [{ type: 'street_address', value: '123 Meridian St.' }] }
+  );
+
+  assert.equal(burned.redactionBoxCount, 1);
+  assert.equal(burned.buffer.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert.notEqual(burned.buffer.length, rawPdf.length);
 });

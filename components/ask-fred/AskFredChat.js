@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import SafeMarkdown from './SafeMarkdown';
 
 const CHAT_STORAGE_KEY = 'ask_fred_chat_state_v1';
 
@@ -257,9 +258,16 @@ export default function AskFredChat({ onSwitchToSearch }) {
                     )}
                   </div>
 
-                  <div className="whitespace-pre-line text-[0.95rem] leading-[1.7] font-body">
-                    {msg.content}
-                  </div>
+                  {msg.role === 'assistant' ? (
+                    <SafeMarkdown
+                      content={msg.content}
+                      className="text-[0.95rem] leading-[1.7] font-body"
+                    />
+                  ) : (
+                    <div className="whitespace-pre-line text-[0.95rem] leading-[1.7] font-body">
+                      {msg.content}
+                    </div>
+                  )}
 
                   {/* Verified Citations */}
                   {msg.role === 'assistant' && msg.citations?.length > 0 && (
