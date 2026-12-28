@@ -117,7 +117,7 @@ export default function AdminArchivePage() {
 
   useEffect(() => {
     refreshAll();
-  }, [refreshAll]);
+  }, [refreshAll, activeTab]);
 
   const handleLogout = async () => {
     await fetch('/api/admin/archive/auth', { method: 'DELETE' });

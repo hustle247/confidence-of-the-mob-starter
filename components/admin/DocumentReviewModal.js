@@ -327,31 +327,47 @@ export default function DocumentReviewModal({ documentId, collections, onClose, 
               )}
 
               {/* Scan or Raw OCR Display */}
-              <div className="flex-1 overflow-auto p-4">
+              <div className="flex-1 overflow-auto p-4 flex flex-col">
                 {!activePage ? (
                   <p className="text-sm text-text-dim p-6 text-center">
                     No extracted pages yet. Click &ldquo;Reprocess OCR/AI&rdquo; to extract pages.
                   </p>
                 ) : leftTab === 'scan' ? (
-                  <div className="flex flex-col items-center">
-                    {activePage.signed_image_url ? (
-                      <img
-                        src={activePage.signed_image_url}
-                        alt={`Page ${activePage.page_number} scan preview`}
-                        style={{ width: `${Math.round(zoom * 100)}%`, maxWidth: 'none' }}
-                        className="rounded shadow-lg border border-rule bg-paper"
+                  detail?.document?.mime_type === 'application/pdf' && detail?.originalPreviewUrl ? (
+                    <div className="flex-1 flex flex-col min-h-[62vh]">
+                      <iframe
+                        key={`${detail.document.id}-p${activePage.page_number}`}
+                        src={`${detail.originalPreviewUrl}#page=${activePage.page_number}&view=FitH`}
+                        title={`${detail.document.display_title} — Page ${activePage.page_number} original PDF`}
+                        className="w-full flex-1 min-h-[62vh] rounded border border-rule bg-[#1a1613]"
                       />
-                    ) : (
-                      <div className="p-8 border border-dashed border-rule rounded text-sm text-text-dim">
-                        No rendered preview image available for this page.
+                      <div className="mt-2.5 flex flex-wrap gap-4 font-type text-[0.68rem] text-text-dim">
+                        <span>Page UUID: {activePage.id.slice(0, 8)}…</span>
+                        <span>OCR Confidence: {activePage.ocr_confidence ? `${Math.round(activePage.ocr_confidence * 100)}%` : 'N/A'}</span>
+                        <span>Image Quality: {activePage.image_quality_score ? `${Math.round(activePage.image_quality_score * 100)}%` : 'N/A'}</span>
                       </div>
-                    )}
-                    <div className="mt-3 flex flex-wrap gap-4 font-type text-[0.68rem] text-text-dim">
-                      <span>Page UUID: {activePage.id.slice(0, 8)}…</span>
-                      <span>OCR Confidence: {activePage.ocr_confidence ? `${Math.round(activePage.ocr_confidence * 100)}%` : 'N/A'}</span>
-                      <span>Image Quality: {activePage.image_quality_score ? `${Math.round(activePage.image_quality_score * 100)}%` : 'N/A'}</span>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex flex-col items-center">
+                      {activePage.signed_image_url ? (
+                        <img
+                          src={activePage.signed_image_url}
+                          alt={`Page ${activePage.page_number} scan preview`}
+                          style={{ width: `${Math.round(zoom * 100)}%`, maxWidth: 'none' }}
+                          className="rounded shadow-lg border border-rule bg-paper"
+                        />
+                      ) : (
+                        <div className="p-8 border border-dashed border-rule rounded text-sm text-text-dim">
+                          No rendered preview image available for this page.
+                        </div>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-4 font-type text-[0.68rem] text-text-dim">
+                        <span>Page UUID: {activePage.id.slice(0, 8)}…</span>
+                        <span>OCR Confidence: {activePage.ocr_confidence ? `${Math.round(activePage.ocr_confidence * 100)}%` : 'N/A'}</span>
+                        <span>Image Quality: {activePage.image_quality_score ? `${Math.round(activePage.image_quality_score * 100)}%` : 'N/A'}</span>
+                      </div>
+                    </div>
+                  )
                 ) : (
                   <div className="space-y-4">
                     <div>
@@ -542,10 +558,10 @@ export default function DocumentReviewModal({ documentId, collections, onClose, 
                   <div className="sm:col-span-2">
                     <label className="block font-type uppercase text-text-dim mb-1">Description / Summary</label>
                     <textarea
-                      rows={2}
+                      rows={4}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
+                      className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text resize-y"
                     />
                   </div>
                   <div>
