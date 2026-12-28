@@ -43,12 +43,16 @@ export default function ArchiveIndexPanel({ onIndexChanged }) {
       });
       const data = await res.json();
       if (res.ok) {
-        const deletedStoresNote =
-          Array.isArray(data.duplicateStoresDeleted) && data.duplicateStoresDeleted.length > 0
-            ? `, ${data.duplicateStoresDeleted.length} extra empty store(s) deleted`
+        const deletedStoresCount = Array.isArray(data.duplicateStoresDeleted)
+          ? data.duplicateStoresDeleted.length
+          : 0;
+        const deletedDocsCount = Number(data.storeDocumentsDeleted || 0);
+        const errNote =
+          Array.isArray(data.deleteErrors) && data.deleteErrors.length > 0
+            ? ` · ${data.deleteErrors.length} delete error(s): ${data.deleteErrors[0]}`
             : '';
         setNotice(
-          `Index rebuilt without re-running OCR: ${data.succeeded}/${data.totalProcessed} approved document(s) indexed, ${data.orphansRemoved} stale entry(ies) purged${deletedStoresNote}.`
+          `Index rebuilt without OCR: ${data.succeeded}/${data.totalProcessed} approved doc(s) indexed · ${deletedDocsCount} old version(s) deleted from store · ${deletedStoresCount} extra store(s) deleted${errNote}`
         );
         await loadStatus();
         onIndexChanged?.();
@@ -141,6 +145,39 @@ export default function ArchiveIndexPanel({ onIndexChanged }) {
               {notice}
             </p>
           )}
+
+          {/* Live Gemini Store & Document Inventory */}
+          <div className="pt-2 border-t border-rule/70 space-y-2 text-[0.68rem] font-type">
+            <div>
+              <span className="uppercase text-text-dim">
+                Live Stores on API Key ({indexStatus?.liveStores?.length ?? 0}):
+              </span>
+              <ul className="mt-1 space-y-0.5 text-paper-dim">
+                {(indexStatus?.liveStores || []).map((s) => (
+                  <li key={s.name} className="truncate">
+                    {s.name === indexStatus.storeId ? '● ' : '○ '}
+                    <span className={s.name === indexStatus.storeId ? 'text-emerald-300' : 'text-amber-300'}>
+                      {s.name}
+                    </span>
+                    {s.displayName ? ` (${s.displayName})` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <span className="uppercase text-text-dim">
+                Live Documents in Active Store ({indexStatus?.liveStoreDocuments?.length ?? 0}):
+              </span>
+              <ul className="mt-1 space-y-0.5 text-paper-dim max-h-28 overflow-y-auto">
+                {(indexStatus?.liveStoreDocuments || []).map((d) => (
+                  <li key={d.name} className="truncate">
+                    ■ <span className="text-text">{d.displayName || d.name}</span>{' '}
+                    <span className="text-text-dim">({d.name.split('/').pop()})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </div>
 
         {/* Daily Spend Cap & Usage Monitoring */}
@@ -294,6 +331,18 @@ export default function ArchiveIndexPanel({ onIndexChanged }) {
                       Quotes checked: {testResult.validation?.quotesChecked ?? 0} · Unverified: {testResult.validation?.unverifiedQuotes?.length ?? 0} · Dropped private/invalid: {testResult.validation?.droppedSourcesCount ?? 0}
                     </span>
                   </div>
+                  {testResult.validation?.droppedSources?.length > 0 && (
+                    <div className="bg-amber-950/25 border border-amber-700/60 rounded p-2.5 text-[0.7rem] font-type space-y-1">
+                      <span className="uppercase text-amber-300 block">
+                        Dropped Chunk Diagnostics ({testResult.validation.droppedSources.length}):
+                      </span>
+                      {testResult.validation.droppedSources.map((ds, i) => (
+                        <div key={i} className="text-text-dim">
+                          [{ds.reason}] title=&ldquo;{ds.displayTitle || 'none'}&rdquo; · &ldquo;{ds.snippet}&rdquo;
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {testResult.citations?.length > 0 ? (
                     <ul className="space-y-2">
                       {testResult.citations.map((c, idx) => (
