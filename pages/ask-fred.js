@@ -66,6 +66,22 @@ export default function AskFred() {
   const [liveUnlocked, setLiveUnlocked] = useState(PUBLIC_PREVIEW_FLAG);
   const [isAdminPreview, setIsAdminPreview] = useState(false);
   const [researchMode, setResearchMode] = useState('ask_fred'); // 'ask_fred' | 'search_box'
+
+  const selectResearchMode = (mode) => {
+    setResearchMode(mode);
+    try {
+      window.sessionStorage.setItem('ask_fred_mode_v1', mode);
+    } catch {}
+  };
+
+  useEffect(() => {
+    try {
+      const savedMode = window.sessionStorage.getItem('ask_fred_mode_v1');
+      if (savedMode === 'ask_fred' || savedMode === 'search_box') {
+        setResearchMode(savedMode);
+      }
+    } catch {}
+  }, []);
   const [readerAuth, setReaderAuth] = useState({
     loading: true,
     authenticated: false,
@@ -174,6 +190,10 @@ export default function AskFred() {
 
   const handleReaderLogout = async () => {
     await fetch('/api/ask-fred/auth', { method: 'DELETE' });
+    try {
+      window.sessionStorage.removeItem('ask_fred_chat_state_v1');
+      window.sessionStorage.removeItem('ask_fred_search_state_v1');
+    } catch {}
     await loadReaderSession();
   };
 
@@ -271,7 +291,7 @@ export default function AskFred() {
                   type="button"
                   role="tab"
                   aria-selected={researchMode === 'ask_fred'}
-                  onClick={() => setResearchMode('ask_fred')}
+                  onClick={() => selectResearchMode('ask_fred')}
                   className={`px-5 py-2.5 rounded-[4px] font-type text-xs uppercase tracking-[0.14em] border transition cursor-pointer ${
                     researchMode === 'ask_fred'
                       ? 'bg-stamp border-stamp text-white shadow-[0_6px_20px_-6px_#c8372d99]'
@@ -284,7 +304,7 @@ export default function AskFred() {
                   type="button"
                   role="tab"
                   aria-selected={researchMode === 'search_box'}
-                  onClick={() => setResearchMode('search_box')}
+                  onClick={() => selectResearchMode('search_box')}
                   className={`px-5 py-2.5 rounded-[4px] font-type text-xs uppercase tracking-[0.14em] border transition cursor-pointer ${
                     researchMode === 'search_box'
                       ? 'bg-stamp border-stamp text-white shadow-[0_6px_20px_-6px_#c8372d99]'
@@ -358,7 +378,7 @@ export default function AskFred() {
                   }}
                 />
               ) : (
-                <AskFredChat onSwitchToSearch={() => setResearchMode('search_box')} />
+                <AskFredChat onSwitchToSearch={() => selectResearchMode('search_box')} />
               )
             ) : (
               <SearchTheBoxPanel />

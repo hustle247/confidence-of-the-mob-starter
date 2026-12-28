@@ -1,6 +1,8 @@
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DOCUMENT_TYPES, SOURCE_CLASSIFICATIONS } from '../../lib/ask-fred/constants';
+
+const SEARCH_STORAGE_KEY = 'ask_fred_search_state_v1';
 
 export default function SearchTheBoxPanel() {
   const [q, setQ] = useState('');
@@ -15,6 +17,32 @@ export default function SearchTheBoxPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
+  const [hydrated, setHydrated] = useState(false);
+  const skipNextFilterRunRef = useRef(false);
+
+  // Restore previous search query, filters, and results when returning from a document
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(SEARCH_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        skipNextFilterRunRef.current = true;
+        if (typeof saved.q === 'string') setQ(saved.q);
+        if (typeof saved.documentType === 'string') setDocumentType(saved.documentType);
+        if (typeof saved.sourceClassification === 'string') setSourceClassification(saved.sourceClassification);
+        if (typeof saved.collectionId === 'string') setCollectionId(saved.collectionId);
+        if (typeof saved.dateFrom === 'string') setDateFrom(saved.dateFrom);
+        if (typeof saved.dateTo === 'string') setDateTo(saved.dateTo);
+        if (typeof saved.fuzzy === 'boolean') setFuzzy(saved.fuzzy);
+        if (typeof saved.sort === 'string') setSort(saved.sort);
+        if (saved.data) setData(saved.data);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
 
   const runSearch = useCallback(async () => {
     setLoading(true);
@@ -34,6 +62,22 @@ export default function SearchTheBoxPanel() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Archive search failed.');
       setData(json);
+      try {
+        window.sessionStorage.setItem(
+          SEARCH_STORAGE_KEY,
+          JSON.stringify({
+            q,
+            documentType,
+            sourceClassification,
+            collectionId,
+            dateFrom,
+            dateTo,
+            fuzzy,
+            sort,
+            data: json,
+          })
+        );
+      } catch {}
     } catch (err) {
       setError(err.message);
     } finally {
@@ -42,8 +86,13 @@ export default function SearchTheBoxPanel() {
   }, [q, documentType, sourceClassification, collectionId, dateFrom, dateTo, fuzzy, sort]);
 
   useEffect(() => {
+    if (!hydrated) return;
+    if (skipNextFilterRunRef.current) {
+      skipNextFilterRunRef.current = false;
+      return;
+    }
     runSearch();
-  }, [documentType, sourceClassification, collectionId, fuzzy, sort]);
+  }, [hydrated, documentType, sourceClassification, collectionId, fuzzy, sort]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -59,6 +108,9 @@ export default function SearchTheBoxPanel() {
     setDateTo('');
     setFuzzy(false);
     setSort('relevance');
+    try {
+      window.sessionStorage.removeItem(SEARCH_STORAGE_KEY);
+    } catch {}
   };
 
   return (

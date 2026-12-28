@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+const CHAT_STORAGE_KEY = 'ask_fred_chat_state_v1';
 
 const STARTER_QUESTIONS = [
   'Who was Fred G. Pastore?',
@@ -22,7 +24,48 @@ export default function AskFredChat({ onSwitchToSearch }) {
   const [errorBanner, setErrorBanner] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [feedbackSent, setFeedbackSent] = useState({});
+  const [hydrated, setHydrated] = useState(false);
   const endRef = useRef(null);
+
+  // Restore active conversation when returning from a cited document page
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(CHAT_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (Array.isArray(saved.messages) && saved.messages.length > 0) {
+          setMessages(saved.messages);
+        }
+        if (saved.conversationId) {
+          setConversationId(saved.conversationId);
+        }
+      }
+    } catch {
+      // Ignore storage errors in restricted browsing modes
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Persist active conversation across document viewer navigation
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      if (messages.length === 0) {
+        window.sessionStorage.removeItem(CHAT_STORAGE_KEY);
+      } else {
+        window.sessionStorage.setItem(
+          CHAT_STORAGE_KEY,
+          JSON.stringify({
+            conversationId,
+            messages: messages.slice(-40),
+          })
+        );
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [hydrated, messages, conversationId]);
 
   const submitQuestion = async (rawQuestion) => {
     const q = String(rawQuestion || '').trim();
@@ -119,6 +162,9 @@ export default function AskFredChat({ onSwitchToSearch }) {
     setConversationId(null);
     setErrorBanner(null);
     setInput('');
+    try {
+      window.sessionStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {}
   };
 
   return (
