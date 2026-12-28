@@ -150,32 +150,52 @@ export default function ArchiveIndexPanel({ onIndexChanged }) {
           <div className="pt-2 border-t border-rule/70 space-y-2 text-[0.68rem] font-type">
             <div>
               <span className="uppercase text-text-dim">
-                Live Stores on API Key ({indexStatus?.liveStores?.length ?? 0}):
+                Live Stores on API Key
+                {indexStatus?.liveStoresError
+                  ? ' (Error)'
+                  : ` (${indexStatus?.liveStores?.length ?? 0})`}
+                :
               </span>
-              <ul className="mt-1 space-y-0.5 text-paper-dim">
-                {(indexStatus?.liveStores || []).map((s) => (
-                  <li key={s.name} className="truncate">
-                    {s.name === indexStatus.storeId ? '● ' : '○ '}
-                    <span className={s.name === indexStatus.storeId ? 'text-emerald-300' : 'text-amber-300'}>
-                      {s.name}
-                    </span>
-                    {s.displayName ? ` (${s.displayName})` : ''}
-                  </li>
-                ))}
-              </ul>
+              {indexStatus?.liveStoresError ? (
+                <p role="alert" className="mt-1 text-red-400 break-words">
+                  {indexStatus.liveStoresError}
+                </p>
+              ) : (
+                <ul className="mt-1 space-y-0.5 text-paper-dim">
+                  {(indexStatus?.liveStores || []).map((s) => (
+                    <li key={s.name} className="truncate">
+                      {s.name === indexStatus.storeId ? '● ' : '○ '}
+                      <span className={s.name === indexStatus.storeId ? 'text-emerald-300' : 'text-amber-300'}>
+                        {s.name}
+                      </span>
+                      {s.displayName ? ` (${s.displayName})` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             <div>
               <span className="uppercase text-text-dim">
-                Live Documents in Active Store ({indexStatus?.liveStoreDocuments?.length ?? 0}):
+                Live Documents in Active Store
+                {indexStatus?.liveStoreDocumentsError
+                  ? ' (Error)'
+                  : ` (${indexStatus?.liveStoreDocuments?.length ?? 0})`}
+                :
               </span>
-              <ul className="mt-1 space-y-0.5 text-paper-dim max-h-28 overflow-y-auto">
-                {(indexStatus?.liveStoreDocuments || []).map((d) => (
-                  <li key={d.name} className="truncate">
-                    ■ <span className="text-text">{d.displayName || d.name}</span>{' '}
-                    <span className="text-text-dim">({d.name.split('/').pop()})</span>
-                  </li>
-                ))}
-              </ul>
+              {indexStatus?.liveStoreDocumentsError ? (
+                <p role="alert" className="mt-1 text-red-400 break-words">
+                  {indexStatus.liveStoreDocumentsError}
+                </p>
+              ) : (
+                <ul className="mt-1 space-y-0.5 text-paper-dim max-h-28 overflow-y-auto">
+                  {(indexStatus?.liveStoreDocuments || []).map((d) => (
+                    <li key={d.name} className="truncate">
+                      ■ <span className="text-text">{d.displayName || d.name}</span>{' '}
+                      <span className="text-text-dim">({d.name.split('/').pop()})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>
