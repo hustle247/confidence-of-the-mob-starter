@@ -1,10 +1,13 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { READER_INTEREST_REASONS } from '../../lib/ask-fred/constants';
+
+const REASON_LABELS = Object.fromEntries(READER_INTEREST_REASONS.map((r) => [r.value, r.label]));
 
 function sourceLabel(source) {
   if (source === 'admin_lab') return 'Admin Lab';
   if (source === 'admin_preview') return 'Admin Preview';
-  return 'Public Visitor';
+  return 'Reader';
 }
 
 export default function ArchiveConversationsPanel() {
@@ -81,7 +84,7 @@ export default function ArchiveConversationsPanel() {
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search questions, answers, or cited documents…"
+          placeholder="Search emails, names, questions, answers, or cited documents…"
           aria-label="Search Ask Fred question logs"
           className="flex-1 min-w-[220px] bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
         />
@@ -139,7 +142,20 @@ export default function ArchiveConversationsPanel() {
                   <span className="px-2 py-0.5 rounded border border-rule bg-ink text-paper-dim uppercase">
                     {sourceLabel(entry.source)}
                   </span>
-                  {entry.model_used && <span>Model: {entry.model_used}</span>}
+                  {entry.user_email ? (
+                    <span className="text-paper font-semibold">
+                      {entry.user_name ? `${entry.user_name} · ` : ''}
+                      {entry.user_email}
+                    </span>
+                  ) : (
+                    <span className="text-text-dim">Anonymous</span>
+                  )}
+                  {entry.interest_reason && (
+                    <span className="px-2 py-0.5 rounded border border-paper-dim/40 bg-paper/10 text-paper text-[0.62rem] uppercase">
+                      {REASON_LABELS[entry.interest_reason] || entry.interest_reason.replace(/_/g, ' ')}
+                    </span>
+                  )}
+                  {entry.model_used && <span>· {entry.model_used}</span>}
                   {entry.latency_ms != null && <span>· {entry.latency_ms} ms</span>}
                   {entry.estimated_cost_usd > 0 && (
                     <span>· ${Number(entry.estimated_cost_usd).toFixed(5)}</span>

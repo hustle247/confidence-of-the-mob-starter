@@ -10,6 +10,7 @@ import { getDashboardOverview } from '../lib/ask-fred/db.js';
 import { rebuildEntireSearchIndex } from '../lib/ask-fred/file-search.js';
 import { signLocalStorageToken } from '../lib/ask-fred/storage.js';
 import askFredHandler from '../pages/api/ask-fred.js';
+import readerAuthHandler from '../pages/api/ask-fred/auth.js';
 import adminConversationsHandler from '../pages/api/admin/archive/conversations.js';
 import searchHandler from '../pages/api/archive/search.js';
 import docViewerHandler from '../pages/api/archive/document/[id].js';
@@ -83,14 +84,51 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     );
     assert.equal(lockedDoc.statusCode, 403);
 
-    // 2. Enable public preview flag -> Mode A, Mode B, and Viewer operate cleanly
+    // 2. Enable public preview flag -> unauthenticated guest gets 401 authRequired on Mode A
     process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'true';
+
+    const guestAskRes = createMockRes();
+    await askFredHandler(
+      {
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.10', 'user-agent': 'TestBrowser/1.0' },
+        body: { question: 'What do the records say about Maverick Square in East Boston?' },
+      },
+      guestAskRes
+    );
+    assert.equal(guestAskRes.statusCode, 401);
+    assert.equal(guestAskRes.body.authRequired, true);
+
+    // 3. Guest signs up for a free reader account (name, email, password, reason)
+    const signupRes = createMockRes();
+    await readerAuthHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          action: 'signup',
+          name: 'Maria Rossi',
+          email: 'maria@example.com',
+          password: 'securepassword123',
+          reason: 'knew_fred',
+        },
+      },
+      signupRes
+    );
+    assert.equal(signupRes.statusCode, 200);
+    assert.equal(signupRes.body.authenticated, true);
+    const readerCookie = String(signupRes.headers['set-cookie'] || '').split(';')[0];
+    assert.ok(readerCookie.startsWith('ask_fred_reader_session='));
 
     const askRes = createMockRes();
     await askFredHandler(
       {
         method: 'POST',
-        headers: { 'x-forwarded-for': '203.0.113.10', 'user-agent': 'TestBrowser/1.0' },
+        headers: {
+          cookie: readerCookie,
+          'x-forwarded-for': '203.0.113.10',
+          'user-agent': 'TestBrowser/1.0',
+        },
         body: { question: 'What do the records say about Maverick Square in East Boston?' },
       },
       askRes
@@ -189,6 +227,9 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     assert.equal(logsRes.body.summary.totalQuestions, 1);
     assert.equal(logsRes.body.summary.helpfulCount, 1);
     assert.equal(logsRes.body.logs[0].question, 'What do the records say about Maverick Square in East Boston?');
+    assert.equal(logsRes.body.logs[0].user_email, 'maria@example.com');
+    assert.equal(logsRes.body.logs[0].user_name, 'Maria Rossi');
+    assert.equal(logsRes.body.logs[0].interest_reason, 'knew_fred');
     assert.ok(logsRes.body.logs[0].answer.length > 10);
     assert.ok(logsRes.body.logs[0].citations.length >= 1);
     assert.equal(logsRes.body.logs[0].feedback.length, 1);

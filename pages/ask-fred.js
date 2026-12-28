@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Seo from '../components/Seo';
 import { PAGE_META } from '../lib/seo';
 import AskFredChat from '../components/ask-fred/AskFredChat';
+import ReaderAuthGate from '../components/ask-fred/ReaderAuthGate';
 import SearchTheBoxPanel from '../components/ask-fred/SearchTheBoxPanel';
 
 const SAMPLE_INTERROGATIONS = [
@@ -65,6 +66,12 @@ export default function AskFred() {
   const [liveUnlocked, setLiveUnlocked] = useState(PUBLIC_PREVIEW_FLAG);
   const [isAdminPreview, setIsAdminPreview] = useState(false);
   const [researchMode, setResearchMode] = useState('ask_fred'); // 'ask_fred' | 'search_box'
+  const [readerAuth, setReaderAuth] = useState({
+    loading: true,
+    authenticated: false,
+    requireAccount: true,
+    user: null,
+  });
 
   // Pre-release static preview state (shown when public preview flag is false & non-admin)
   const [activeId, setActiveId] = useState(SAMPLE_INTERROGATIONS[0].id);
@@ -83,7 +90,41 @@ export default function AskFred() {
     },
   ]);
 
+  const loadReaderSession = async () => {
+    try {
+      // Handle Supabase Magic Link redirect (#access_token=...)
+      if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
+        const params = new URLSearchParams(window.location.hash.slice(1));
+        const accessToken = params.get('access_token');
+        if (accessToken) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          await fetch('/api/ask-fred/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'magic_exchange', accessToken }),
+          });
+        }
+      }
+
+      const res = await fetch('/api/ask-fred/auth');
+      if (res.ok) {
+        const data = await res.json();
+        setReaderAuth({
+          loading: false,
+          authenticated: Boolean(data.authenticated),
+          requireAccount: data.requireAccount !== false,
+          user: data.user || null,
+        });
+        return;
+      }
+    } catch {
+      // Non-fatal
+    }
+    setReaderAuth((prev) => ({ ...prev, loading: false }));
+  };
+
   useEffect(() => {
+    loadReaderSession();
     if (PUBLIC_PREVIEW_FLAG) {
       setLiveUnlocked(true);
       return;
@@ -99,6 +140,11 @@ export default function AskFred() {
       })
       .catch(() => {});
   }, []);
+
+  const handleReaderLogout = async () => {
+    await fetch('/api/ask-fred/auth', { method: 'DELETE' });
+    await loadReaderSession();
+  };
 
   const handleSelectSample = (item) => {
     setActiveId(item.id);
@@ -228,8 +274,47 @@ export default function AskFred() {
               )}
             </div>
 
+            {readerAuth.authenticated && readerAuth.user && (
+              <div className="bg-ink-2 border border-rule rounded-[6px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-type">
+                <div className="flex flex-wrap items-center gap-2 text-paper-dim">
+                  <span>
+                    Signed in as <strong className="text-text">{readerAuth.user.name}</strong> ({readerAuth.user.email})
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-ink border border-rule uppercase text-[0.64rem] text-emerald-300">
+                    {String(readerAuth.user.tier || 'free_user').replace(/_/g, ' ')}
+                  </span>
+                  {readerAuth.user.dailyLimit != null && (
+                    <span className="text-text-dim">
+                      · {readerAuth.user.remainingToday} / {readerAuth.user.dailyLimit} free questions left today
+                    </span>
+                  )}
+                </div>
+                {!readerAuth.user.isAdmin && (
+                  <button
+                    type="button"
+                    onClick={handleReaderLogout}
+                    className="text-text-dim hover:text-stamp uppercase text-[0.68rem] cursor-pointer"
+                  >
+                    Sign Out
+                  </button>
+                )}
+              </div>
+            )}
+
             {researchMode === 'ask_fred' ? (
-              <AskFredChat onSwitchToSearch={() => setResearchMode('search_box')} />
+              readerAuth.loading ? (
+                <div className="bg-ink-2 border border-rule rounded-[6px] p-10 text-center font-type text-xs text-text-dim">
+                  Checking archive account…
+                </div>
+              ) : readerAuth.requireAccount && !readerAuth.authenticated ? (
+                <ReaderAuthGate
+                  onAuthenticated={() => {
+                    loadReaderSession();
+                  }}
+                />
+              ) : (
+                <AskFredChat onSwitchToSearch={() => setResearchMode('search_box')} />
+              )
             ) : (
               <SearchTheBoxPanel />
             )}

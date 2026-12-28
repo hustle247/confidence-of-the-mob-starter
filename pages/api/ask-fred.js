@@ -1,8 +1,12 @@
 import { getAdminSessionFromRequest } from '../../lib/ask-fred/auth.js';
 import { getAskFredConfig } from '../../lib/ask-fred/config.js';
-import { recordConversationTurn } from '../../lib/ask-fred/db.js';
+import {
+  getReaderEntitlementByEmail,
+  recordConversationTurn,
+} from '../../lib/ask-fred/db.js';
+import { getReaderSessionFromRequest } from '../../lib/ask-fred/reader-auth.js';
 import { askFredResearch } from '../../lib/ask-fred/retrieval.js';
-import { hashVisitorIdentifier } from '../../lib/ask-fred/usage.js';
+import { countVisitorQuestionsToday, hashVisitorIdentifier } from '../../lib/ask-fred/usage.js';
 
 function getVisitorIdentifier(req) {
   const forwarded = req.headers?.['x-forwarded-for'];
@@ -40,12 +44,20 @@ export default async function handler(req, res) {
 
   const config = getAskFredConfig();
   const adminSession = getAdminSessionFromRequest(req, config);
-  const isAdmin = Boolean(adminSession);
+  const readerSession = getReaderSessionFromRequest(req, config);
+  const isAdmin = Boolean(adminSession || readerSession?.isAdmin);
 
   if (!config.features.publicPreviewEnabled && !isAdmin) {
     return res.status(403).json({
       error: 'Ask Fred live research is currently in private preview.',
       previewLocked: true,
+    });
+  }
+
+  if (config.features.requireReaderAccount && !readerSession && !isAdmin) {
+    return res.status(401).json({
+      error: 'Please create a free account or sign in to ask Fred.',
+      authRequired: true,
     });
   }
 
@@ -57,12 +69,37 @@ export default async function handler(req, res) {
   }
 
   try {
-    const visitorId = isAdmin ? adminSession.email : getVisitorIdentifier(req);
+    const activeEmail = readerSession?.email || adminSession?.email || null;
+    const visitorId = activeEmail || getVisitorIdentifier(req);
+    const visitorHash = hashVisitorIdentifier(visitorId);
+
+    // Per-account free-tier daily question limit (Stripe-ready entitlement check)
+    let entitlement = null;
+    if (activeEmail && !isAdmin) {
+      try {
+        entitlement = await getReaderEntitlementByEmail(activeEmail, config);
+      } catch {
+        // Non-fatal
+      }
+      const dailyLimit =
+        entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
+      if (dailyLimit != null && dailyLimit > 0) {
+        const usedToday = await countVisitorQuestionsToday(visitorHash, config);
+        if (usedToday >= dailyLimit) {
+          return res.status(429).json({
+            error: `You have used all ${dailyLimit} free Ask Fred questions for today. Check back tomorrow, or use "Search the Box" anytime for unlimited document search.`,
+            reason: 'account_daily_limit',
+            fallbackModeAvailable: 'search_the_box',
+          });
+        }
+      }
+    }
+
     const result = await askFredResearch({
       question: promptText,
       history: Array.isArray(history) ? history.slice(-6) : [],
       // Advanced Pro model reserved for admins / future entitled tiers
-      advancedMode: Boolean(advancedMode) && isAdmin,
+      advancedMode: Boolean(advancedMode) && (isAdmin || Boolean(entitlement?.allow_advanced_model)),
       visitorId,
       isAdmin,
       allowSynthetic: config.providerMode === 'mock',
@@ -77,13 +114,17 @@ export default async function handler(req, res) {
       });
     }
 
-    // Best-effort persistence of prompt, answer, and verified citations
+    // Best-effort persistence of prompt, answer, user email/profile, and verified citations
     let savedTurn = null;
     try {
       savedTurn = await recordConversationTurn(
         {
           conversationId,
-          visitorHash: hashVisitorIdentifier(visitorId),
+          visitorHash,
+          userId: entitlement?.user_id || readerSession?.userId || null,
+          userEmail: activeEmail,
+          userName: entitlement?.full_name || readerSession?.name || null,
+          interestReason: entitlement?.interest_reason || readerSession?.reason || null,
           userQuestion: promptText,
           assistantAnswer: result.answer,
           citations: result.citations,

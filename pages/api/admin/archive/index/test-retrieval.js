@@ -37,6 +37,9 @@ export default async function handler(req, res) {
       try {
         await recordConversationTurn({
           visitorHash: hashVisitorIdentifier(session.email),
+          userEmail: session.email,
+          userName: 'Archive Administrator',
+          interestReason: 'researcher',
           userQuestion: question,
           assistantAnswer: result.answer,
           citations: result.citations,
