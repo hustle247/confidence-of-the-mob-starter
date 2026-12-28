@@ -305,6 +305,7 @@ export default function AdminArchivePage() {
               collections={collections}
               onCollectionCreated={(col) => setCollections((prev) => [...prev, col])}
               onUploadFinished={refreshAll}
+              onOpenReview={(docId) => setReviewDocumentId(docId)}
             />
           )}
 

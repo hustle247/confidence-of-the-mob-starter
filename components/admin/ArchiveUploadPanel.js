@@ -14,7 +14,7 @@ async function computeFileSha256Browser(file) {
   }
 }
 
-export default function ArchiveUploadPanel({ collections, onCollectionCreated, onUploadFinished }) {
+export default function ArchiveUploadPanel({ collections, onCollectionCreated, onUploadFinished, onOpenReview }) {
   const fileInputRef = useRef(null);
   const xhrMapRef = useRef(new Map());
 
@@ -459,6 +459,15 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
                         className="px-2.5 py-1 text-xs font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover cursor-pointer"
                       >
                         Retry
+                      </button>
+                    )}
+                    {item.status === 'completed' && item.documentId && onOpenReview && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenReview(item.documentId)}
+                        className="px-2.5 py-1 text-xs font-type uppercase bg-paper text-ink font-bold rounded hover:bg-paper-dim cursor-pointer"
+                      >
+                        Review Document →
                       </button>
                     )}
                   </div>

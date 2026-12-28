@@ -12,7 +12,7 @@ export default function ArchiveOverviewStats({ overview, onSelectQuickFilter }) 
   const cards = [
     { label: 'Total Documents', value: metrics.totalDocuments, filter: null, accent: 'text-text' },
     { label: 'Total Pages', value: metrics.totalPages, filter: null, accent: 'text-text' },
-    { label: 'Awaiting Review', value: metrics.awaitingReview, filter: { reviewStatus: 'needs_attention' }, accent: 'text-paper' },
+    { label: 'Awaiting Review', value: metrics.awaitingReview, filter: { reviewStatus: 'pending_review' }, accent: 'text-paper' },
     { label: 'Processing', value: metrics.processing, filter: { ocrStatus: 'processing' }, accent: 'text-paper-dim' },
     { label: 'Failed', value: metrics.failed, filter: { ocrStatus: 'failed' }, accent: metrics.failed > 0 ? 'text-stamp' : 'text-text-dim' },
     { label: 'Duplicates', value: metrics.duplicates, filter: { duplicatesOnly: true }, accent: 'text-text-dim' },
