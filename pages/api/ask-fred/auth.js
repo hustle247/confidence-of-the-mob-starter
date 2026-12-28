@@ -74,12 +74,16 @@ export default async function handler(req, res) {
     try {
       let result;
 
+      const proto = req.headers['x-forwarded-proto'] || (config.isProd ? 'https' : 'http');
+      const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000';
+      const redirectTo = `${proto}://${host}/ask-fred`;
+
       if (action === 'signup') {
-        result = await signUpReaderWithPassword({ email, password, name, reason, reasonNote }, config);
+        result = await signUpReaderWithPassword(
+          { email, password, name, reason, reasonNote, redirectTo },
+          config
+        );
       } else if (action === 'magic_link') {
-        const proto = req.headers['x-forwarded-proto'] || (config.isProd ? 'https' : 'http');
-        const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000';
-        const redirectTo = `${proto}://${host}/ask-fred`;
         result = await sendReaderMagicLink(
           { email, name, reason, reasonNote, redirectTo },
           config
