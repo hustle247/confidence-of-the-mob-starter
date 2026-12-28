@@ -697,6 +697,9 @@ export default function AdminArchivePage() {
             <DocumentReviewModal
               documentId={reviewDocumentId}
               collections={collections}
+              onCollectionCreated={(col) =>
+                setCollections((prev) => (prev.some((c) => c.id === col.id) ? prev : [...prev, col]))
+              }
               onClose={() => setReviewDocumentId(null)}
               onSaved={refreshAll}
             />

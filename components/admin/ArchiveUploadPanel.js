@@ -27,6 +27,7 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
   const [manualNotes, setManualNotes] = useState('');
 
   const [newColName, setNewColName] = useState('');
+  const [showNewColInput, setShowNewColInput] = useState(false);
   const [creatingCol, setCreatingCol] = useState(false);
 
   const [queue, setQueue] = useState([]);
@@ -214,12 +215,13 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
       const res = await fetch('/api/admin/archive/collections', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newColName.trim() }),
+        body: JSON.stringify({ name: newColName.trim(), is_public: true }),
       });
       const data = await res.json();
       if (res.ok && data.collection) {
         setCollectionId(data.collection.id);
         setNewColName('');
+        setShowNewColInput(false);
         onCollectionCreated?.(data.collection);
       }
     } finally {
@@ -340,8 +342,15 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
             </label>
             <select
               id="upload-collection"
-              value={collectionId}
-              onChange={(e) => setCollectionId(e.target.value)}
+              value={showNewColInput ? '__new__' : collectionId}
+              onChange={(e) => {
+                if (e.target.value === '__new__') {
+                  setShowNewColInput(true);
+                } else {
+                  setShowNewColInput(false);
+                  setCollectionId(e.target.value);
+                }
+              }}
               className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
             >
               <option value="">No collection assigned</option>
@@ -350,25 +359,29 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
                   {col.name}
                 </option>
               ))}
+              <option value="__new__">+ Create new collection…</option>
             </select>
 
-            <form onSubmit={handleCreateCollection} className="flex gap-2 mt-2">
-              <input
-                type="text"
-                value={newColName}
-                onChange={(e) => setNewColName(e.target.value)}
-                placeholder="New collection name…"
-                aria-label="New collection name"
-                className="flex-1 bg-ink border border-rule rounded px-2.5 py-1.5 text-xs text-text"
-              />
-              <button
-                type="submit"
-                disabled={creatingCol || !newColName.trim()}
-                className="px-3 py-1.5 text-xs font-type uppercase border border-rule rounded text-paper hover:border-paper-dim disabled:opacity-40 cursor-pointer"
-              >
-                + Add
-              </button>
-            </form>
+            {showNewColInput && (
+              <form onSubmit={handleCreateCollection} className="flex gap-2 mt-2">
+                <input
+                  type="text"
+                  value={newColName}
+                  onChange={(e) => setNewColName(e.target.value)}
+                  placeholder="e.g. From the Box"
+                  aria-label="New collection name"
+                  autoFocus
+                  className="flex-1 bg-ink border border-paper-dim rounded px-2.5 py-1.5 text-xs text-text"
+                />
+                <button
+                  type="submit"
+                  disabled={creatingCol || !newColName.trim()}
+                  className="px-3 py-1.5 text-xs font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover disabled:opacity-40 cursor-pointer"
+                >
+                  {creatingCol ? '…' : 'Create'}
+                </button>
+              </form>
+            )}
           </div>
 
           <div>

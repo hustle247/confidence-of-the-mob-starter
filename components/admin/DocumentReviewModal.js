@@ -6,7 +6,7 @@ import {
   SOURCE_CLASSIFICATIONS,
 } from '../../lib/ask-fred/constants';
 
-export default function DocumentReviewModal({ documentId, collections, onClose, onSaved }) {
+export default function DocumentReviewModal({ documentId, collections, onCollectionCreated, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -35,6 +35,36 @@ export default function DocumentReviewModal({ documentId, collections, onClose, 
   const [redactionTerm, setRedactionTerm] = useState('');
   const [redactionReason, setRedactionReason] = useState('');
   const [pendingRedactions, setPendingRedactions] = useState([]);
+  const [showNewCollection, setShowNewCollection] = useState(false);
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [creatingCollection, setCreatingCollection] = useState(false);
+
+  const handleCreateCollection = async () => {
+    const clean = newCollectionName.trim();
+    if (!clean) return;
+    setCreatingCollection(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/archive/collections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: clean, is_public: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create collection.');
+      if (data.collection) {
+        onCollectionCreated?.(data.collection);
+        setCollectionId(data.collection.id);
+        setNewCollectionName('');
+        setShowNewCollection(false);
+        setNotice(`Created collection "${data.collection.name}" and selected it.`);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreatingCollection(false);
+    }
+  };
 
   const loadDetail = async () => {
     setLoading(true);
@@ -615,15 +645,59 @@ export default function DocumentReviewModal({ documentId, collections, onClose, 
                   <div>
                     <label className="block font-type uppercase text-text-dim mb-1">Collection</label>
                     <select
-                      value={collectionId}
-                      onChange={(e) => setCollectionId(e.target.value)}
+                      value={showNewCollection ? '__new__' : collectionId}
+                      onChange={(e) => {
+                        if (e.target.value === '__new__') {
+                          setShowNewCollection(true);
+                        } else {
+                          setShowNewCollection(false);
+                          setCollectionId(e.target.value);
+                        }
+                      }}
                       className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
                     >
                       <option value="">None</option>
                       {collections.map((c) => (
                         <option key={c.id} value={c.id}>{c.name}</option>
                       ))}
+                      <option value="__new__">+ Create new collection…</option>
                     </select>
+                    {showNewCollection && (
+                      <div className="flex gap-1.5 mt-2">
+                        <input
+                          type="text"
+                          value={newCollectionName}
+                          onChange={(e) => setNewCollectionName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleCreateCollection();
+                            }
+                          }}
+                          placeholder="e.g. From the Box"
+                          className="flex-1 bg-ink border border-paper-dim rounded px-2.5 py-1.5 text-xs text-text"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          disabled={creatingCollection || !newCollectionName.trim()}
+                          onClick={handleCreateCollection}
+                          className="px-2.5 py-1.5 text-xs font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover disabled:opacity-40 cursor-pointer"
+                        >
+                          {creatingCollection ? '…' : 'Create'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowNewCollection(false);
+                            setNewCollectionName('');
+                          }}
+                          className="px-2 py-1.5 text-xs font-type border border-rule rounded text-text-dim hover:text-text cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block font-type uppercase text-text-dim mb-1">Access Level</label>
