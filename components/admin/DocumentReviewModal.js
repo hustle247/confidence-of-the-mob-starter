@@ -96,11 +96,15 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
       setLocationsText((meta.locations || []).join(', '));
       setKeywordsText((meta.keywords || []).join(', '));
 
+      const loadedPages = data.pages || [];
+      const anyPageAlreadyPublished = loadedPages.some((p) => Boolean(p.is_published));
       setPagesState(
-        (data.pages || []).map((p) => ({
+        loadedPages.map((p) => ({
           ...p,
           approved_transcription: p.approved_transcription ?? p.raw_ocr_text ?? '',
-          is_published: Boolean(p.is_published),
+          // Default all pages to selected for publishing when reviewing a fresh unpublished doc
+          // (nothing is published until the admin explicitly clicks "Approve & Publish")
+          is_published: anyPageAlreadyPublished ? Boolean(p.is_published) : true,
         }))
       );
       setPendingRedactions([]);
@@ -186,7 +190,15 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save review.');
 
-      setNotice(`Saved (${action.replace(/_/g, ' ')}) — Version ${data.document?.version_number || ''}`);
+      const syncNote =
+        action === 'approve_publish' && data.indexSyncResult
+          ? data.indexSyncResult.ok
+            ? ' · Indexed into Ask Fred File Search!'
+            : ` · Published, but AI index sync reported: ${data.indexSyncResult.error}`
+          : '';
+      setNotice(
+        `Saved (${action.replace(/_/g, ' ')}) — Version ${data.document?.version_number || ''}${syncNote}`
+      );
       await loadDetail();
       onSaved?.();
     } catch (err) {
@@ -774,7 +786,14 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
         )}
 
         {/* Action Footer */}
-        <div className="bg-ink-2 px-5 py-3.5 border-t border-rule flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-ink-2 px-5 py-3.5 border-t border-rule space-y-2.5">
+          {(error || notice) && (
+            <div className="text-xs">
+              {error && <p role="alert" className="text-stamp font-bold">⚠ {error}</p>}
+              {notice && <p role="status" className="text-emerald-300 font-type">✓ {notice}</p>}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -819,8 +838,9 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
               onClick={() => submitReview('approve_publish')}
               className="btn btn-primary py-2 px-5 text-xs cursor-pointer disabled:opacity-40"
             >
-              {saving ? 'Saving…' : 'Approve & Publish Selected Pages'}
+              {saving ? 'Publishing & Indexing…' : 'Approve & Publish Selected Pages'}
             </button>
+          </div>
           </div>
         </div>
       </div>
