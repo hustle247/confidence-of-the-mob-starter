@@ -68,6 +68,16 @@ export default async function handler(req, res) {
           await deleteDocumentRecord(docId);
           results.push({ id: docId, ok: true });
         }
+      } else if (action === 'delete_unpublished') {
+        const existing = await getDocumentById(docId);
+        if (!existing?.document) {
+          results.push({ id: docId, ok: false, error: 'Document not found.' });
+        } else if (existing.document.publication_status === 'published') {
+          results.push({ id: docId, ok: false, error: 'Skipped: unpublish before deleting.' });
+        } else {
+          await deleteDocumentRecord(docId);
+          results.push({ id: docId, ok: true });
+        }
       } else {
         results.push({ id: docId, ok: false, error: `Unsupported bulk action: ${action}` });
       }

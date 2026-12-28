@@ -438,10 +438,14 @@ export default function AdminArchivePage() {
                     <button
                       type="button"
                       disabled={bulkBusy}
-                      onClick={() => runBulkAction('delete_duplicates')}
-                      className="px-3 py-1.5 text-xs font-type uppercase border border-amber-600/70 text-amber-200 rounded hover:bg-amber-900/30 cursor-pointer disabled:opacity-40"
+                      onClick={() => {
+                        if (window.confirm(`Delete ${selectedIds.length} unpublished/failed database record(s)? (Original files in cloud storage are never deleted.)`)) {
+                          runBulkAction('delete_unpublished');
+                        }
+                      }}
+                      className="px-3 py-1.5 text-xs font-type uppercase border border-stamp/70 text-stamp rounded hover:bg-stamp/15 cursor-pointer disabled:opacity-40"
                     >
-                      Delete Selected Duplicates
+                      Delete Selected (Unpublished)
                     </button>
                     <button
                       type="button"
