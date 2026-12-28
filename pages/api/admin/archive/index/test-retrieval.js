@@ -1,6 +1,8 @@
 import { requireAdmin } from '../../../../../lib/ask-fred/auth.js';
+import { recordConversationTurn } from '../../../../../lib/ask-fred/db.js';
 import { askFredResearch } from '../../../../../lib/ask-fred/retrieval.js';
 import { searchTheBox } from '../../../../../lib/ask-fred/search-box.js';
+import { hashVisitorIdentifier } from '../../../../../lib/ask-fred/usage.js';
 
 export default async function handler(req, res) {
   const session = requireAdmin(req, res);
@@ -30,6 +32,30 @@ export default async function handler(req, res) {
       isAdmin: true,
       allowSynthetic: true,
     });
+
+    if (result.ok) {
+      try {
+        await recordConversationTurn({
+          visitorHash: hashVisitorIdentifier(session.email),
+          userQuestion: question,
+          assistantAnswer: result.answer,
+          citations: result.citations,
+          modelUsed: result.meta?.model || null,
+          insufficientEvidence: Boolean(result.insufficientEvidence),
+          latencyMs: result.meta?.latencyMs ?? null,
+          inputTokens: result.meta?.inputTokens || 0,
+          outputTokens: result.meta?.outputTokens || 0,
+          estimatedCostUsd: result.meta?.estimatedCostUsd || 0,
+          validationSummary: {
+            ...(result.validation || {}),
+            provider: result.meta?.provider || null,
+            source: 'admin_lab',
+          },
+        });
+      } catch (logErr) {
+        console.warn('[Admin Retrieval Test] Conversation log skipped:', logErr.message);
+      }
+    }
 
     return res.status(result.ok ? 200 : result.statusCode || 400).json({
       mode: 'ask_fred',

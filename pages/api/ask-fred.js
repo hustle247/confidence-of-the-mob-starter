@@ -1,6 +1,8 @@
 import { getAdminSessionFromRequest } from '../../lib/ask-fred/auth.js';
 import { getAskFredConfig } from '../../lib/ask-fred/config.js';
+import { recordConversationTurn } from '../../lib/ask-fred/db.js';
 import { askFredResearch } from '../../lib/ask-fred/retrieval.js';
+import { hashVisitorIdentifier } from '../../lib/ask-fred/usage.js';
 
 function getVisitorIdentifier(req) {
   const forwarded = req.headers?.['x-forwarded-for'];
@@ -47,7 +49,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const { question, message, history = [], advancedMode = false } = req.body || {};
+  const { question, message, history = [], advancedMode = false, conversationId = null } = req.body || {};
   const promptText = String(question ?? message ?? '').trim();
 
   if (!promptText) {
@@ -55,12 +57,13 @@ export default async function handler(req, res) {
   }
 
   try {
+    const visitorId = isAdmin ? adminSession.email : getVisitorIdentifier(req);
     const result = await askFredResearch({
       question: promptText,
       history: Array.isArray(history) ? history.slice(-6) : [],
       // Advanced Pro model reserved for admins / future entitled tiers
       advancedMode: Boolean(advancedMode) && isAdmin,
-      visitorId: isAdmin ? adminSession.email : getVisitorIdentifier(req),
+      visitorId,
       isAdmin,
       allowSynthetic: config.providerMode === 'mock',
       config,
@@ -74,8 +77,38 @@ export default async function handler(req, res) {
       });
     }
 
+    // Best-effort persistence of prompt, answer, and verified citations
+    let savedTurn = null;
+    try {
+      savedTurn = await recordConversationTurn(
+        {
+          conversationId,
+          visitorHash: hashVisitorIdentifier(visitorId),
+          userQuestion: promptText,
+          assistantAnswer: result.answer,
+          citations: result.citations,
+          modelUsed: result.meta?.model || null,
+          insufficientEvidence: Boolean(result.insufficientEvidence),
+          latencyMs: result.meta?.latencyMs ?? null,
+          inputTokens: result.meta?.inputTokens || 0,
+          outputTokens: result.meta?.outputTokens || 0,
+          estimatedCostUsd: result.meta?.estimatedCostUsd || 0,
+          validationSummary: {
+            ...(result.validation || {}),
+            provider: result.meta?.provider || null,
+            source: isAdmin ? 'admin_preview' : 'public_ask_fred',
+          },
+        },
+        config
+      );
+    } catch (logErr) {
+      console.warn('[Public Ask Fred] Conversation log skipped:', logErr.message);
+    }
+
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
+      conversationId: savedTurn?.conversationId || conversationId || null,
+      messageId: savedTurn?.assistantMessageId || null,
       reply: result.answer,
       answer: result.answer,
       citations: result.citations,

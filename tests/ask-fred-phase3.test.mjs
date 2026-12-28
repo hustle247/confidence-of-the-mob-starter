@@ -4,11 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import { createAdminSessionToken } from '../lib/ask-fred/auth.js';
 import { getAskFredConfig } from '../lib/ask-fred/config.js';
 import { getDashboardOverview } from '../lib/ask-fred/db.js';
 import { rebuildEntireSearchIndex } from '../lib/ask-fred/file-search.js';
 import { signLocalStorageToken } from '../lib/ask-fred/storage.js';
 import askFredHandler from '../pages/api/ask-fred.js';
+import adminConversationsHandler from '../pages/api/admin/archive/conversations.js';
 import searchHandler from '../pages/api/archive/search.js';
 import docViewerHandler from '../pages/api/archive/document/[id].js';
 import publicFileHandler from '../pages/api/archive/file.js';
@@ -145,18 +147,51 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     );
     assert.equal(forbiddenFileRes.statusCode, 403);
 
-    // Feedback API validates rating and saves feedback
+    // Feedback API validates rating and saves feedback linked to persisted messageId
+    assert.ok(askRes.body.conversationId, 'Expected persisted conversationId');
+    assert.ok(askRes.body.messageId, 'Expected persisted messageId');
     const fbRes = createMockRes();
     await feedbackHandler(
       {
         method: 'POST',
         headers: {},
-        body: { rating: 'helpful', question: 'What happened at Maverick Square?' },
+        body: {
+          messageId: askRes.body.messageId,
+          rating: 'helpful',
+          question: 'What happened at Maverick Square?',
+        },
       },
       fbRes
     );
     assert.equal(fbRes.statusCode, 201);
     assert.equal(fbRes.body.ok, true);
+
+    // Admin Conversations Log API enforces 401 without session, and returns saved prompt/output/citations/feedback when authenticated
+    const unauthLogsRes = createMockRes();
+    await adminConversationsHandler({ method: 'GET', headers: {}, query: {} }, unauthLogsRes);
+    assert.equal(unauthLogsRes.statusCode, 401);
+
+    const cfg = getAskFredConfig();
+    const adminToken = createAdminSessionToken(
+      { email: 'admin@confidenceofthemob.com', role: 'admin' },
+      cfg
+    );
+    const logsRes = createMockRes();
+    await adminConversationsHandler(
+      {
+        method: 'GET',
+        headers: { cookie: `${cfg.auth.sessionCookieName}=${adminToken}` },
+        query: { limit: '20' },
+      },
+      logsRes
+    );
+    assert.equal(logsRes.statusCode, 200);
+    assert.equal(logsRes.body.summary.totalQuestions, 1);
+    assert.equal(logsRes.body.summary.helpfulCount, 1);
+    assert.equal(logsRes.body.logs[0].question, 'What do the records say about Maverick Square in East Boston?');
+    assert.ok(logsRes.body.logs[0].answer.length > 10);
+    assert.ok(logsRes.body.logs[0].citations.length >= 1);
+    assert.equal(logsRes.body.logs[0].feedback.length, 1);
   } finally {
     process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
     fs.rmSync(tmpDir, { recursive: true, force: true });

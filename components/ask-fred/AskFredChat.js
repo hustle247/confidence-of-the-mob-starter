@@ -16,6 +16,7 @@ function formatClassification(val = '') {
 
 export default function AskFredChat({ onSwitchToSearch }) {
   const [messages, setMessages] = useState([]);
+  const [conversationId, setConversationId] = useState(null);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
@@ -40,6 +41,7 @@ export default function AskFredChat({ onSwitchToSearch }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           question: q,
+          conversationId,
           history: messages.slice(-6).map((m) => ({ role: m.role, content: m.content })),
         }),
       });
@@ -53,8 +55,13 @@ export default function AskFredChat({ onSwitchToSearch }) {
         return;
       }
 
+      if (data.conversationId) {
+        setConversationId(data.conversationId);
+      }
+
       const assistantMsg = {
-        id: `a-${Date.now()}`,
+        id: data.messageId || `a-${Date.now()}`,
+        messageId: data.messageId || null,
         role: 'assistant',
         content: data.answer || data.reply || '',
         citations: data.citations || [],
@@ -99,6 +106,7 @@ export default function AskFredChat({ onSwitchToSearch }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          messageId: msg.messageId || null,
           rating,
           question: msg.question || '',
         }),
@@ -108,6 +116,7 @@ export default function AskFredChat({ onSwitchToSearch }) {
 
   const handleReset = () => {
     setMessages([]);
+    setConversationId(null);
     setErrorBanner(null);
     setInput('');
   };

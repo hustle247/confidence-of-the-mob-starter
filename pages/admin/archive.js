@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useState } from 'react';
 import AdminLoginGate from '../../components/admin/AdminLoginGate';
+import ArchiveConversationsPanel from '../../components/admin/ArchiveConversationsPanel';
 import ArchiveIndexPanel from '../../components/admin/ArchiveIndexPanel';
 import ArchiveOverviewStats from '../../components/admin/ArchiveOverviewStats';
 import ArchiveUploadPanel from '../../components/admin/ArchiveUploadPanel';
@@ -281,6 +282,7 @@ export default function AdminArchivePage() {
               { id: 'upload', label: 'Upload Documents' },
               { id: 'jobs', label: `Processing Queue (${jobs.length})` },
               { id: 'index', label: 'AI Search Index & Cost' },
+              { id: 'logs', label: 'Questions & Logs' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -311,6 +313,9 @@ export default function AdminArchivePage() {
 
           {/* TAB 4: AI SEARCH INDEX & RETRIEVAL LAB */}
           {activeTab === 'index' && <ArchiveIndexPanel onIndexChanged={refreshAll} />}
+
+          {/* TAB 5: VISITOR QUESTIONS & AI OUTPUT LOGS */}
+          {activeTab === 'logs' && <ArchiveConversationsPanel />}
 
           {/* TAB 2: DOCUMENTS TABLE */}
           {activeTab === 'documents' && (
