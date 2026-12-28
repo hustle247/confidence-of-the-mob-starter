@@ -335,7 +335,7 @@ test('Multi-page grounding resolves verified page numbers across metadata, title
   };
   const pages = [
     {
-      id: 'p1111111-1111-1111-1111-111111111111',
+      id: '11111111-1111-1111-1111-111111111111',
       document_id: docId,
       page_number: 1,
       is_published: true,
@@ -343,7 +343,7 @@ test('Multi-page grounding resolves verified page numbers across metadata, title
         'Page one covers the initial surveillance of Maverick Square bookmakers in East Boston during October 1959.',
     },
     {
-      id: 'p2222222-2222-2222-2222-222222222222',
+      id: '22222222-2222-2222-2222-222222222222',
       document_id: docId,
       page_number: 2,
       is_published: true,
@@ -351,7 +351,7 @@ test('Multi-page grounding resolves verified page numbers across metadata, title
         'Page two details the confidential informant interview regarding Salvatore Bartolo and cash receipts totaling $14,500.',
     },
     {
-      id: 'p3333333-3333-3333-3333-333333333333',
+      id: '33333333-3333-3333-3333-333333333333',
       document_id: docId,
       page_number: 3,
       is_published: true,
@@ -441,4 +441,33 @@ test('Multi-page grounding resolves verified page numbers across metadata, title
     corpus
   );
   assert.equal(unrelatedHits.length, 0);
+
+  // Case G: Cross-page boundary chunk containing BOTH Page 1 and Page 2 markers attributes
+  // to Page 2 when the answer is supported by Page 2 (instead of blindly picking markers[0] = Page 1)
+  const boundaryChunk = resolveGroundingChunk(
+    {
+      retrievedContext: {
+        text: [
+          `[[DOC_ID:${docId} | PAGE_NUM:1 | PAGE_ID:${pages[0].id}]]`,
+          'end of page one surveillance note.',
+          `[[DOC_ID:${docId} | PAGE_NUM:2 | PAGE_ID:${pages[1].id}]]`,
+          '--- PAGE 2 ---',
+          'confidential informant interview regarding Salvatore Bartolo and cash receipts totaling $14,500.',
+        ].join('\n'),
+      },
+    },
+    corpus
+  );
+  assert.deepEqual(boundaryChunk.candidatePageNumbers.sort(), [1, 2]);
+
+  const boundaryValidated = validateCitationsAndQuotes({
+    answerText:
+      'The confidential informant interview concerned Salvatore Bartolo and $14,500 in cash receipts.',
+    retrievedChunks: [boundaryChunk],
+    approvedCorpus: corpus,
+  });
+  assert.equal(boundaryValidated.citations.length, 1);
+  assert.equal(boundaryValidated.citations[0].page_number, 2);
+  assert.equal(boundaryValidated.citations[0].page_verified, true);
+  assert.equal(boundaryValidated.citations[0].internal_url, `/archive/document/${docId}?page=2`);
 });
