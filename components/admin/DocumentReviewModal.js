@@ -152,7 +152,10 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
   };
 
   useEffect(() => {
-    if (documentId) loadDetail();
+    if (documentId) {
+      setActivePageIndex(0);
+      loadDetail();
+    }
   }, [documentId]);
 
   useEffect(() => {
@@ -580,10 +583,10 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
 
               {/* Human-Approved Transcription Editor */}
               {activePage && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="approved-transcription" className="font-type text-xs uppercase tracking-[0.14em] text-paper-dim">
-                      Approved Transcription — Page {activePage.page_number}
+                      Approved Transcription — Page {activePage.page_number} of {pagesState.length}
                     </label>
                     <label className="inline-flex items-center gap-2 text-xs text-text cursor-pointer">
                       <input
@@ -595,6 +598,54 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
                       <span>Include Page {activePage.page_number} when publishing</span>
                     </label>
                   </div>
+
+                  {pagesState.length > 1 && (
+                    <div
+                      role="tablist"
+                      aria-label="Transcription pages"
+                      className="flex flex-wrap items-center justify-between gap-2 bg-ink-2 border border-rule rounded px-2.5 py-2"
+                    >
+                      <div className="flex items-center gap-1.5 overflow-x-auto">
+                        {pagesState.map((p, idx) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === activePageIndex}
+                            onClick={() => setActivePageIndex(idx)}
+                            className={`px-3 py-1 rounded text-xs font-type shrink-0 border transition-colors cursor-pointer ${
+                              idx === activePageIndex
+                                ? 'bg-stamp text-white border-stamp font-bold'
+                                : 'bg-ink text-text-dim border-rule hover:text-text hover:border-paper-dim'
+                            }`}
+                          >
+                            Page {p.page_number}
+                            {!p.is_published ? ' (off)' : ''}
+                            {p.vision_discrepancies?.length > 0 ? ' ⚠' : ''}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={activePageIndex <= 0}
+                          onClick={() => setActivePageIndex((i) => Math.max(0, i - 1))}
+                          className="px-2 py-1 rounded text-[0.68rem] font-type uppercase border border-rule text-text-dim hover:text-text disabled:opacity-35 cursor-pointer"
+                        >
+                          ← Prev
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activePageIndex >= pagesState.length - 1}
+                          onClick={() => setActivePageIndex((i) => Math.min(pagesState.length - 1, i + 1))}
+                          className="px-2 py-1 rounded text-[0.68rem] font-type uppercase border border-rule text-text-dim hover:text-text disabled:opacity-35 cursor-pointer"
+                        >
+                          Next →
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <textarea
                     id="approved-transcription"
                     rows={10}
