@@ -43,8 +43,12 @@ export default function ArchiveIndexPanel({ onIndexChanged }) {
       });
       const data = await res.json();
       if (res.ok) {
+        const deletedStoresNote =
+          Array.isArray(data.duplicateStoresDeleted) && data.duplicateStoresDeleted.length > 0
+            ? `, ${data.duplicateStoresDeleted.length} extra empty store(s) deleted`
+            : '';
         setNotice(
-          `Index rebuilt without re-running OCR: ${data.succeeded}/${data.totalProcessed} approved document(s) indexed, ${data.orphansRemoved} stale entry(ies) purged.`
+          `Index rebuilt without re-running OCR: ${data.succeeded}/${data.totalProcessed} approved document(s) indexed, ${data.orphansRemoved} stale entry(ies) purged${deletedStoresNote}.`
         );
         await loadStatus();
         onIndexChanged?.();
