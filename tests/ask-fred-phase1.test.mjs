@@ -10,6 +10,11 @@ import {
   createAdminSessionToken,
   verifyAdminSessionToken,
 } from '../lib/ask-fred/auth.js';
+import {
+  parseDocumentAiDocument,
+  shouldUseBatchOcr,
+  sortBatchShardPaths,
+} from '../lib/ask-fred/processors/document-ai.js';
 import { getAskFredConfig } from '../lib/ask-fred/config.js';
 import {
   createDocumentRecord,
@@ -307,4 +312,77 @@ test('End-to-end Phase 1 pipeline: immutable original, duplicate prevention, OCR
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Document AI Async Batch OCR routing, numeric shard sorting, and multi-shard parsing', () => {
+  const fakeLiveConfig = { providers: { useGcs: true } };
+
+  // Small 2 MB, 5-page PDF uses fast synchronous OCR
+  assert.equal(
+    shouldUseBatchOcr({
+      buffer: Buffer.alloc(1024),
+      estimatedPageCount: 5,
+      gcsObjectPath: 'archive/doc1/original/original.pdf',
+      config: fakeLiveConfig,
+    }),
+    false
+  );
+
+  // Oversized (>18 MB) PDF routes automatically to Async Batch OCR
+  assert.equal(
+    shouldUseBatchOcr({
+      buffer: { length: 24 * 1024 * 1024 },
+      estimatedPageCount: 10,
+      gcsObjectPath: 'archive/doc2/original/original.pdf',
+      config: fakeLiveConfig,
+    }),
+    true
+  );
+
+  // High page count (>25 pages) routes automatically to Async Batch OCR
+  assert.equal(
+    shouldUseBatchOcr({
+      buffer: Buffer.alloc(1024),
+      estimatedPageCount: 40,
+      gcsObjectPath: 'archive/doc3/original/original.pdf',
+      config: fakeLiveConfig,
+    }),
+    true
+  );
+
+  // Shards sort numerically (0, 1, 2, ..., 10) instead of lexicographically (0, 1, 10, 2)
+  const sorted = sortBatchShardPaths([
+    'archive/doc/ocr/batch_out/0/doc-10.json',
+    'archive/doc/ocr/batch_out/0/doc-2.json',
+    'archive/doc/ocr/batch_out/0/doc-0.json',
+    'archive/doc/ocr/batch_out/0/doc-1.json',
+  ]);
+  assert.deepEqual(sorted, [
+    'archive/doc/ocr/batch_out/0/doc-0.json',
+    'archive/doc/ocr/batch_out/0/doc-1.json',
+    'archive/doc/ocr/batch_out/0/doc-2.json',
+    'archive/doc/ocr/batch_out/0/doc-10.json',
+  ]);
+
+  // Shard document parser extracts exact page text from textAnchor segments
+  const parsed = parseDocumentAiDocument({
+    text: 'Page one text here.\nPage two text here.',
+    pages: [
+      {
+        pageNumber: 1,
+        layout: { textAnchor: { textSegments: [{ startIndex: '0', endIndex: '19' }] }, confidence: 0.94 },
+        imageQualityScores: { qualityScore: 0.88 },
+      },
+      {
+        pageNumber: 2,
+        layout: { textAnchor: { textSegments: [{ startIndex: '20', endIndex: '39' }] }, confidence: 0.91 },
+        imageQualityScores: { qualityScore: 0.85 },
+      },
+    ],
+  });
+  assert.equal(parsed.pages.length, 2);
+  assert.equal(parsed.pages[0].page_number, 1);
+  assert.equal(parsed.pages[0].text, 'Page one text here.');
+  assert.equal(parsed.pages[1].page_number, 2);
+  assert.equal(parsed.pages[1].text, 'Page two text here.');
 });
