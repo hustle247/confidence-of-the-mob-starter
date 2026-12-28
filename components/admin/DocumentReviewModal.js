@@ -52,7 +52,9 @@ export default function DocumentReviewModal({ documentId, collections, onClose, 
       setSourceClassification(doc.source_classification || 'original_archive_document');
       setCollectionId(doc.collection_id || '');
       setDateRaw(doc.document_date_raw || '');
-      setDatePrecision(doc.date_precision || 'unknown');
+      setDatePrecision(
+        doc.date_precision && doc.date_precision !== 'unknown' ? doc.date_precision : 'exact'
+      );
       setAccessLevel(doc.access_level || 'private');
 
       const meta = Object.keys(doc.approved_metadata || {}).length
@@ -589,12 +591,12 @@ export default function DocumentReviewModal({ documentId, collections, onClose, 
                     </select>
                   </div>
                   <div>
-                    <label className="block font-type uppercase text-text-dim mb-1">Historical Date</label>
+                    <label className="block font-type uppercase text-text-dim mb-1">Historical Date (YYYY-MM-DD)</label>
                     <input
                       type="text"
                       value={dateRaw}
                       onChange={(e) => setDateRaw(e.target.value)}
-                      placeholder="e.g. Oct 30, 1959 or circa 1958-1961"
+                      placeholder="YYYY-MM-DD (e.g. 1961-04-13)"
                       className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
                     />
                   </div>
