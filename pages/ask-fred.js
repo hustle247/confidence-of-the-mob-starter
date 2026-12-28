@@ -72,6 +72,8 @@ export default function AskFred() {
     requireAccount: true,
     user: null,
   });
+  const [recoveryToken, setRecoveryToken] = useState(null);
+  const [expiredLinkNotice, setExpiredLinkNotice] = useState(null);
 
   // Pre-release static preview state (shown when public preview flag is false & non-admin)
   const [activeId, setActiveId] = useState(SAMPLE_INTERROGATIONS[0].id);
@@ -92,17 +94,46 @@ export default function AskFred() {
 
   const loadReaderSession = async () => {
     try {
-      // Handle Supabase Magic Link redirect (#access_token=...)
-      if (typeof window !== 'undefined' && window.location.hash.includes('access_token=')) {
-        const params = new URLSearchParams(window.location.hash.slice(1));
-        const accessToken = params.get('access_token');
-        if (accessToken) {
-          window.history.replaceState(null, '', window.location.pathname + window.location.search);
-          await fetch('/api/ask-fred/auth', {
+      // Handle Supabase redirect hashes/query errors (magic link, password recovery, or expired link)
+      if (typeof window !== 'undefined') {
+        const hashParams = new URLSearchParams(
+          window.location.hash.startsWith('#') ? window.location.hash.slice(1) : ''
+        );
+        const searchParams = new URLSearchParams(window.location.search);
+
+        const linkError = hashParams.get('error') || searchParams.get('error');
+        const linkErrorCode = hashParams.get('error_code') || searchParams.get('error_code');
+        const linkErrorDesc =
+          hashParams.get('error_description') || searchParams.get('error_description');
+        const accessToken = hashParams.get('access_token');
+        const linkType = hashParams.get('type');
+
+        if (linkError || linkErrorCode) {
+          window.history.replaceState(null, '', window.location.pathname);
+          const friendly =
+            linkErrorCode === 'otp_expired' || /expired|invalid|used/i.test(linkErrorDesc || '')
+              ? 'This sign-in or password reset link has expired or has already been used. Request a fresh link below.'
+              : linkErrorDesc || 'This link is no longer valid. Request a fresh link below.';
+          setExpiredLinkNotice(friendly);
+        } else if (accessToken && linkType === 'recovery') {
+          // Password reset link -> show "Set a New Password" screen
+          window.history.replaceState(null, '', window.location.pathname);
+          setRecoveryToken(accessToken);
+        } else if (accessToken) {
+          // Magic link or email confirmation -> exchange for HttpOnly reader session
+          window.history.replaceState(null, '', window.location.pathname);
+          const exRes = await fetch('/api/ask-fred/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'magic_exchange', accessToken }),
           });
+          if (!exRes.ok) {
+            const exData = await exRes.json().catch(() => ({}));
+            setExpiredLinkNotice(
+              exData.error ||
+                'This sign-in link has expired or has already been used. Request a fresh link below.'
+            );
+          }
         }
       }
 
@@ -306,9 +337,23 @@ export default function AskFred() {
                 <div className="bg-ink-2 border border-rule rounded-[6px] p-10 text-center font-type text-xs text-text-dim">
                   Checking archive account…
                 </div>
-              ) : readerAuth.requireAccount && !readerAuth.authenticated ? (
+              ) : recoveryToken || (readerAuth.requireAccount && !readerAuth.authenticated) || expiredLinkNotice ? (
                 <ReaderAuthGate
+                  recoveryToken={recoveryToken}
+                  expiredLinkNotice={expiredLinkNotice}
+                  onClearExpiredNotice={() => setExpiredLinkNotice(null)}
+                  onClearRecovery={({ expired, message } = {}) => {
+                    setRecoveryToken(null);
+                    if (expired) {
+                      setExpiredLinkNotice(
+                        message ||
+                          'This password reset link has expired or has already been used. Request a fresh link below.'
+                      );
+                    }
+                  }}
                   onAuthenticated={() => {
+                    setExpiredLinkNotice(null);
+                    setRecoveryToken(null);
                     loadReaderSession();
                   }}
                 />

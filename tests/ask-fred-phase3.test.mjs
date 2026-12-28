@@ -233,6 +233,75 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     assert.ok(logsRes.body.logs[0].answer.length > 10);
     assert.ok(logsRes.body.logs[0].citations.length >= 1);
     assert.equal(logsRes.body.logs[0].feedback.length, 1);
+
+    // 4. Sign-in link (magic_link) & Forgot Password (reset_password) return identical generic "Check your email" message
+    const magicExisting = createMockRes();
+    await readerAuthHandler(
+      {
+        method: 'POST',
+        headers: { host: 'www.confidenceofthemob.com', 'x-forwarded-proto': 'https' },
+        body: { action: 'magic_link', email: 'maria@example.com' },
+      },
+      magicExisting
+    );
+    const magicUnknown = createMockRes();
+    await readerAuthHandler(
+      {
+        method: 'POST',
+        headers: { host: 'www.confidenceofthemob.com', 'x-forwarded-proto': 'https' },
+        body: { action: 'magic_link', email: 'does-not-exist@example.com' },
+      },
+      magicUnknown
+    );
+    assert.equal(magicExisting.statusCode, 200);
+    assert.equal(magicUnknown.statusCode, 200);
+    assert.equal(magicExisting.body.message, magicUnknown.body.message);
+    assert.match(magicExisting.body.message, /check your email/i);
+
+    const resetRes = createMockRes();
+    await readerAuthHandler(
+      {
+        method: 'POST',
+        headers: { host: 'www.confidenceofthemob.com', 'x-forwarded-proto': 'https' },
+        body: { action: 'reset_password', email: 'does-not-exist@example.com' },
+      },
+      resetRes
+    );
+    assert.equal(resetRes.statusCode, 200);
+    assert.equal(resetRes.body.resetEmailSent, true);
+    assert.equal(resetRes.body.message, magicExisting.body.message);
+
+    // 5. Expired link returns 401 with expiredLink: true
+    const expiredRes = createMockRes();
+    await readerAuthHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: { action: 'magic_exchange', accessToken: 'expired-token-123' },
+      },
+      expiredRes
+    );
+    assert.equal(expiredRes.statusCode, 401);
+    assert.equal(expiredRes.body.expiredLink, true);
+
+    // 6. Password recovery update_password signs user in as free_user (never admin)
+    const updatePwRes = createMockRes();
+    await readerAuthHandler(
+      {
+        method: 'POST',
+        headers: {},
+        body: {
+          action: 'update_password',
+          accessToken: 'valid-recovery-token-123',
+          newPassword: 'newSecurePassword123',
+        },
+      },
+      updatePwRes
+    );
+    assert.equal(updatePwRes.statusCode, 200);
+    assert.equal(updatePwRes.body.authenticated, true);
+    assert.equal(updatePwRes.body.user.tier, 'free_user');
+    assert.notEqual(updatePwRes.body.user.isAdmin, true);
   } finally {
     process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
     fs.rmSync(tmpDir, { recursive: true, force: true });

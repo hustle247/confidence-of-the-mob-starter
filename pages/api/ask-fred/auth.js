@@ -4,11 +4,14 @@ import {
   clearReaderSessionCookie,
   createReaderSessionToken,
   exchangeSupabaseAccessToken,
+  GENERIC_CHECK_EMAIL_MESSAGE,
   getReaderSessionFromRequest,
   sendReaderMagicLink,
+  sendReaderPasswordReset,
   setReaderSessionCookie,
   signInReaderWithPassword,
   signUpReaderWithPassword,
+  updateReaderPasswordWithToken,
 } from '../../../lib/ask-fred/reader-auth.js';
 import { countVisitorQuestionsToday, hashVisitorIdentifier } from '../../../lib/ask-fred/usage.js';
 
@@ -65,6 +68,7 @@ export default async function handler(req, res) {
       action = 'signin',
       email = '',
       password = '',
+      newPassword = '',
       name = '',
       reason = 'other',
       reasonNote = '',
@@ -74,6 +78,7 @@ export default async function handler(req, res) {
     try {
       let result;
 
+      // Always build redirect URL dynamically from the current site (Preview, Production, or Local)
       const proto = req.headers['x-forwarded-proto'] || (config.isProd ? 'https' : 'http');
       const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000';
       const redirectTo = `${proto}://${host}/ask-fred`;
@@ -88,6 +93,13 @@ export default async function handler(req, res) {
           { email, name, reason, reasonNote, redirectTo },
           config
         );
+      } else if (action === 'reset_password') {
+        result = await sendReaderPasswordReset({ email, redirectTo }, config);
+      } else if (action === 'update_password') {
+        result = await updateReaderPasswordWithToken(
+          { accessToken, newPassword: newPassword || password },
+          config
+        );
       } else if (action === 'magic_exchange') {
         result = await exchangeSupabaseAccessToken(accessToken, config);
       } else {
@@ -95,14 +107,20 @@ export default async function handler(req, res) {
       }
 
       if (!result.ok) {
-        return res.status(400).json({ error: result.error || 'Authentication failed.' });
+        const status = result.rateLimited ? 429 : result.expiredLink ? 401 : 400;
+        return res.status(status).json({
+          error: result.error || 'Authentication failed.',
+          expiredLink: Boolean(result.expiredLink),
+          rateLimited: Boolean(result.rateLimited),
+        });
       }
 
-      if (result.magicLinkSent) {
+      if (result.magicLinkSent || result.resetEmailSent) {
         return res.status(200).json({
           ok: true,
-          magicLinkSent: true,
-          message: result.message,
+          magicLinkSent: Boolean(result.magicLinkSent),
+          resetEmailSent: Boolean(result.resetEmailSent),
+          message: result.message || GENERIC_CHECK_EMAIL_MESSAGE,
         });
       }
 
@@ -110,7 +128,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           requiresEmailConfirmation: true,
-          message: `Account created! Check ${result.user.email} to confirm your email, then sign in.`,
+          message: GENERIC_CHECK_EMAIL_MESSAGE,
         });
       }
 
