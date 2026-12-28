@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ACCESS_LEVELS,
   DATE_PRECISIONS,
@@ -38,6 +38,9 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
   const [showNewCollection, setShowNewCollection] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [creatingCollection, setCreatingCollection] = useState(false);
+  const savedSnapshotRef = useRef('');
+
+  const buildFormSnapshot = (vals) => JSON.stringify(vals);
 
   const handleCreateCollection = async () => {
     const clean = newCollectionName.trim();
@@ -98,16 +101,49 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
 
       const loadedPages = data.pages || [];
       const anyPageAlreadyPublished = loadedPages.some((p) => Boolean(p.is_published));
-      setPagesState(
-        loadedPages.map((p) => ({
-          ...p,
-          approved_transcription: p.approved_transcription ?? p.raw_ocr_text ?? '',
-          // Default all pages to selected for publishing when reviewing a fresh unpublished doc
-          // (nothing is published until the admin explicitly clicks "Approve & Publish")
-          is_published: anyPageAlreadyPublished ? Boolean(p.is_published) : true,
-        }))
-      );
+      const nextPages = loadedPages.map((p) => ({
+        ...p,
+        approved_transcription: p.approved_transcription ?? p.raw_ocr_text ?? '',
+        // Default all pages to selected for publishing when reviewing a fresh unpublished doc
+        // (nothing is published until the admin explicitly clicks "Approve & Publish")
+        is_published: anyPageAlreadyPublished ? Boolean(p.is_published) : true,
+      }));
+      setPagesState(nextPages);
       setPendingRedactions([]);
+
+      const nextTitle = doc.display_title || '';
+      const nextDesc = doc.description || '';
+      const nextType = doc.document_type || 'other';
+      const nextSource = doc.source_classification || 'original_archive_document';
+      const nextCol = doc.collection_id || '';
+      const nextDate = doc.document_date_raw || '';
+      const nextPrecision =
+        doc.date_precision && doc.date_precision !== 'unknown' ? doc.date_precision : 'exact';
+      const nextAccess = doc.access_level || 'private';
+      const nextPeople = (meta.people || []).join(', ');
+      const nextOrgs = (meta.organizations || []).join(', ');
+      const nextLocs = (meta.locations || []).join(', ');
+      const nextKeys = (meta.keywords || []).join(', ');
+
+      savedSnapshotRef.current = buildFormSnapshot({
+        title: nextTitle,
+        description: nextDesc,
+        documentType: nextType,
+        sourceClassification: nextSource,
+        collectionId: nextCol,
+        dateRaw: nextDate,
+        datePrecision: nextPrecision,
+        accessLevel: nextAccess,
+        peopleText: nextPeople,
+        orgsText: nextOrgs,
+        locationsText: nextLocs,
+        keywordsText: nextKeys,
+        pages: nextPages.map((p) => ({
+          id: p.id,
+          t: p.approved_transcription,
+          pub: p.is_published,
+        })),
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -128,6 +164,48 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
   }, [onClose]);
 
   const activePage = pagesState[activePageIndex] || null;
+
+  const isAlreadyPublished = detail?.document?.publication_status === 'published';
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (pendingRedactions.length > 0) return true;
+    if (!savedSnapshotRef.current) return false;
+    const current = buildFormSnapshot({
+      title,
+      description,
+      documentType,
+      sourceClassification,
+      collectionId,
+      dateRaw,
+      datePrecision,
+      accessLevel,
+      peopleText,
+      orgsText,
+      locationsText,
+      keywordsText,
+      pages: pagesState.map((p) => ({
+        id: p.id,
+        t: p.approved_transcription,
+        pub: p.is_published,
+      })),
+    });
+    return current !== savedSnapshotRef.current;
+  }, [
+    title,
+    description,
+    documentType,
+    sourceClassification,
+    collectionId,
+    dateRaw,
+    datePrecision,
+    accessLevel,
+    peopleText,
+    orgsText,
+    locationsText,
+    keywordsText,
+    pagesState,
+    pendingRedactions,
+  ]);
 
   const updateActivePage = (patch) => {
     setPagesState((prev) =>
@@ -788,9 +866,20 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
         {/* Action Footer */}
         <div className="bg-ink-2 px-5 py-3.5 border-t border-rule space-y-2.5">
           {(error || notice) && (
-            <div className="text-xs">
-              {error && <p role="alert" className="text-stamp font-bold">⚠ {error}</p>}
-              {notice && <p role="status" className="text-emerald-300 font-type">✓ {notice}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                {error && <p role="alert" className="text-stamp font-bold">⚠ {error}</p>}
+                {notice && <p role="status" className="text-emerald-300 font-type">✓ {notice}</p>}
+              </div>
+              {notice && !hasUnsavedChanges && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3 py-1 text-[0.68rem] font-type uppercase border border-emerald-700/70 text-emerald-200 rounded hover:bg-emerald-900/30 cursor-pointer"
+                >
+                  Done · Back to Archive
+                </button>
+              )}
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -803,7 +892,7 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
             >
               Reject
             </button>
-            {detail?.document?.publication_status === 'published' && (
+            {isAlreadyPublished && (
               <button
                 type="button"
                 disabled={saving || loading}
@@ -818,27 +907,39 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              disabled={saving || loading}
+              disabled={saving || loading || !hasUnsavedChanges}
               onClick={() => submitReview('save_draft')}
-              className="btn btn-ghost py-2 px-4 text-xs cursor-pointer disabled:opacity-40"
+              className="btn btn-ghost py-2 px-4 text-xs cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
             >
-              Save Draft (Private)
+              Save Draft
             </button>
+            {!isAlreadyPublished && (
+              <button
+                type="button"
+                disabled={saving || loading}
+                onClick={() => submitReview('approve_private')}
+                className="px-4 py-2 text-xs font-display font-bold uppercase border border-paper-dim text-paper rounded hover:bg-paper/10 cursor-pointer disabled:opacity-40"
+              >
+                Approve (Keep Private)
+              </button>
+            )}
             <button
               type="button"
-              disabled={saving || loading}
-              onClick={() => submitReview('approve_private')}
-              className="px-4 py-2 text-xs font-display font-bold uppercase border border-paper-dim text-paper rounded hover:bg-paper/10 cursor-pointer disabled:opacity-40"
-            >
-              Approve (Keep Private)
-            </button>
-            <button
-              type="button"
-              disabled={saving || loading}
+              disabled={saving || loading || (isAlreadyPublished && !hasUnsavedChanges)}
               onClick={() => submitReview('approve_publish')}
-              className="btn btn-primary py-2 px-5 text-xs cursor-pointer disabled:opacity-40"
+              className={`py-2 px-5 text-xs font-display font-bold uppercase tracking-[0.05em] rounded-[3px] transition ${
+                isAlreadyPublished && !hasUnsavedChanges
+                  ? 'bg-rule text-text-dim cursor-not-allowed'
+                  : 'btn btn-primary cursor-pointer disabled:opacity-40'
+              }`}
             >
-              {saving ? 'Publishing & Indexing…' : 'Approve & Publish Selected Pages'}
+              {saving
+                ? 'Publishing & Indexing…'
+                : isAlreadyPublished && !hasUnsavedChanges
+                ? '✓ Published (Up to Date)'
+                : isAlreadyPublished
+                ? 'Save & Republish Changes'
+                : 'Approve & Publish Selected Pages'}
             </button>
           </div>
           </div>
