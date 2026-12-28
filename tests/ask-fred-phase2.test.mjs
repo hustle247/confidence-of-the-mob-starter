@@ -17,7 +17,11 @@ import {
   removeDocumentFromIndex,
 } from '../lib/ask-fred/file-search.js';
 import { saveDocumentReview } from '../lib/ask-fred/pipeline.js';
-import { askFredResearch, resolveGroundingChunk } from '../lib/ask-fred/retrieval.js';
+import {
+  askFredResearch,
+  findLexicalFallbackChunks,
+  resolveGroundingChunk,
+} from '../lib/ask-fred/retrieval.js';
 import { searchTheBox } from '../lib/ask-fred/search-box.js';
 import { getArchiveCacheEpoch, getUsageSummary } from '../lib/ask-fred/usage.js';
 
@@ -421,4 +425,20 @@ test('Multi-page grounding resolves verified page numbers across metadata, title
   );
   assert.equal(viaHeaderOnly.documentId, docId);
   assert.equal(viaHeaderOnly.pageNumber, null);
+
+  // Case F: Hybrid lexical fallback finds Page 2 specifically when File Search misses it,
+  // and returns empty for unrelated/unanswerable questions
+  const page2Hits = findLexicalFallbackChunks(
+    'What did the confidential informant say about Salvatore Bartolo?',
+    corpus
+  );
+  assert.equal(page2Hits.length, 1);
+  assert.equal(page2Hits[0].documentId, docId);
+  assert.equal(page2Hits[0].pageNumber, 2);
+
+  const unrelatedHits = findLexicalFallbackChunks(
+    'What was the score of the 1975 World Series game in Cincinnati?',
+    corpus
+  );
+  assert.equal(unrelatedHits.length, 0);
 });
