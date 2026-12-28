@@ -544,9 +544,6 @@ export default function AdminArchivePage() {
                               {doc.is_synthetic && <StatusBadge label="Synthetic" tone="paper" />}
                               {doc.is_duplicate && <StatusBadge label="Duplicate" tone="warn" />}
                               {doc.redaction_applied && <StatusBadge label="Redacted" tone="paper" />}
-                              {doc.sensitivity_flags?.length > 0 && (
-                                <StatusBadge label={`${doc.sensitivity_flags.length} PII Alert`} tone="danger" />
-                              )}
                             </div>
                           </td>
                           <td className="p-3.5 align-top text-xs">

@@ -520,33 +520,6 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
 
             {/* RIGHT: Editable Transcription, Discrepancies, Redaction & Metadata */}
             <div className="overflow-y-auto p-5 space-y-6 bg-ink">
-              {/* Sensitivity / PII Alerts */}
-              {detail?.document?.sensitivity_flags?.length > 0 && (
-                <div className="bg-stamp/10 border border-stamp/60 rounded-[6px] p-4">
-                  <h3 className="font-type text-xs uppercase tracking-[0.14em] text-stamp mb-2">
-                    ⚠ Potentially Sensitive Information Detected
-                  </h3>
-                  <ul className="space-y-2">
-                    {detail.document.sensitivity_flags.map((flag, idx) => (
-                      <li key={idx} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-ink/80 p-2 rounded border border-rule">
-                        <div>
-                          <span className="font-type uppercase text-stamp mr-2">[{flag.type}]</span>
-                          <code className="text-paper font-bold">{flag.value}</code>
-                          <span className="text-text-dim ml-2">{flag.note}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => addRedactionRule(flag.value, `Redacted ${flag.type}`)}
-                          className="px-2.5 py-1 text-[0.68rem] font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover cursor-pointer"
-                        >
-                          Queue Redaction
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
               {/* AI Quality Review Discrepancies */}
               {activePage?.vision_discrepancies?.length > 0 && (
                 <div className="bg-amber-950/25 border border-amber-700/60 rounded-[6px] p-4">
@@ -656,61 +629,61 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
                 </div>
               )}
 
-              {/* Redaction Tool */}
-              <div className="bg-ink-2 border border-rule rounded-[6px] p-4 space-y-3">
-                <div>
-                  <h3 className="font-type text-xs uppercase tracking-[0.14em] text-paper-dim">
-                    Permanent Public Redaction (Original Remains Preserved)
-                  </h3>
-                  <p className="text-xs text-text-dim mt-0.5">
-                    Replaces exact terms with <code className="text-text">[REDACTED]</code> across approved text, metadata, and public exports.
+              {/* Optional Manual Text Redaction Tool (collapsed by default) */}
+              <details className="bg-ink-2 border border-rule rounded-[6px] p-4">
+                <summary className="font-type text-xs uppercase tracking-[0.14em] text-text-dim hover:text-paper-dim cursor-pointer select-none">
+                  Optional: Manual Text Redaction {pendingRedactions.length > 0 ? `(${pendingRedactions.length} queued)` : ''}
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <p className="text-xs text-text-dim">
+                    Replaces exact terms with <code className="text-text">[REDACTED]</code> in the public transcription and metadata (note: does not alter pixels on the scanned PDF/image).
                   </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="text"
-                    value={redactionTerm}
-                    onChange={(e) => setRedactionTerm(e.target.value)}
-                    placeholder="Exact sensitive text, phone, or address…"
-                    className="flex-1 min-w-[200px] bg-ink border border-rule rounded px-3 py-1.5 text-xs text-text"
-                  />
-                  <input
-                    type="text"
-                    value={redactionReason}
-                    onChange={(e) => setRedactionReason(e.target.value)}
-                    placeholder="Reason (optional)"
-                    className="w-44 bg-ink border border-rule rounded px-3 py-1.5 text-xs text-text"
-                  />
-                  <button
-                    type="button"
-                    disabled={!redactionTerm.trim()}
-                    onClick={() => addRedactionRule(redactionTerm, redactionReason)}
-                    className="px-3 py-1.5 text-xs font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover disabled:opacity-40 cursor-pointer"
-                  >
-                    + Add Redaction
-                  </button>
-                </div>
-                {pendingRedactions.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {pendingRedactions.map((r, i) => (
-                      <span
-                        key={i}
-                        className="inline-flex items-center gap-2 bg-stamp/20 border border-stamp text-xs px-2.5 py-1 rounded"
-                      >
-                        <span>Redact: &ldquo;{r.term}&rdquo;</span>
-                        <button
-                          type="button"
-                          onClick={() => setPendingRedactions((prev) => prev.filter((_, idx) => idx !== i))}
-                          className="text-text hover:text-white cursor-pointer"
-                          aria-label="Remove pending redaction"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={redactionTerm}
+                      onChange={(e) => setRedactionTerm(e.target.value)}
+                      placeholder="Exact text to redact…"
+                      className="flex-1 min-w-[200px] bg-ink border border-rule rounded px-3 py-1.5 text-xs text-text"
+                    />
+                    <input
+                      type="text"
+                      value={redactionReason}
+                      onChange={(e) => setRedactionReason(e.target.value)}
+                      placeholder="Reason (optional)"
+                      className="w-44 bg-ink border border-rule rounded px-3 py-1.5 text-xs text-text"
+                    />
+                    <button
+                      type="button"
+                      disabled={!redactionTerm.trim()}
+                      onClick={() => addRedactionRule(redactionTerm, redactionReason)}
+                      className="px-3 py-1.5 text-xs font-type uppercase bg-stamp text-white rounded hover:bg-stamp-hover disabled:opacity-40 cursor-pointer"
+                    >
+                      + Add Redaction
+                    </button>
                   </div>
-                )}
-              </div>
+                  {pendingRedactions.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {pendingRedactions.map((r, i) => (
+                        <span
+                          key={i}
+                          className="inline-flex items-center gap-2 bg-stamp/20 border border-stamp text-xs px-2.5 py-1 rounded"
+                        >
+                          <span>Redact: &ldquo;{r.term}&rdquo;</span>
+                          <button
+                            type="button"
+                            onClick={() => setPendingRedactions((prev) => prev.filter((_, idx) => idx !== i))}
+                            className="text-text hover:text-white cursor-pointer"
+                            aria-label="Remove pending redaction"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </details>
 
               {/* Structured Metadata Editor (Facts vs AI Suggestions clearly separated) */}
               <div className="bg-ink-2 border border-rule rounded-[6px] p-4 space-y-4">
