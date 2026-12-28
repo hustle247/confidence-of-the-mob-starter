@@ -4,6 +4,27 @@ import { DOCUMENT_TYPES, SOURCE_CLASSIFICATIONS } from '../../lib/ask-fred/const
 
 const SEARCH_STORAGE_KEY = 'ask_fred_search_state_v1';
 
+/**
+ * Safely renders PostgreSQL ts_headline <<word>> highlight markers as React <mark> elements.
+ * All text is React-escaped automatically (zero dangerouslySetInnerHTML).
+ */
+function renderHighlightedExcerpt(excerpt = '') {
+  const parts = String(excerpt || '').split(/(<<[^<>]+>>)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('<<') && part.endsWith('>>') && part.length > 4) {
+      return (
+        <mark
+          key={idx}
+          className="bg-stamp/30 text-paper px-1 py-0.5 rounded-[3px] font-semibold"
+        >
+          {part.slice(2, -2)}
+        </mark>
+      );
+    }
+    return part;
+  });
+}
+
 export default function SearchTheBoxPanel() {
   const [q, setQ] = useState('');
   const [documentType, setDocumentType] = useState('');
@@ -315,7 +336,7 @@ export default function SearchTheBoxPanel() {
 
                     {item.excerpt && (
                       <p className="text-sm text-text-dim mt-2.5 leading-relaxed font-body">
-                        {item.excerpt}
+                        {renderHighlightedExcerpt(item.excerpt)}
                       </p>
                     )}
                   </article>

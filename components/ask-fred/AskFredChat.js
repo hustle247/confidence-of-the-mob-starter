@@ -26,7 +26,18 @@ export default function AskFredChat({ onSwitchToSearch }) {
   const [copiedId, setCopiedId] = useState(null);
   const [feedbackSent, setFeedbackSent] = useState({});
   const [hydrated, setHydrated] = useState(false);
+  const scrollContainerRef = useRef(null);
+  const latestMessageRef = useRef(null);
   const endRef = useRef(null);
+
+  const scrollChatPanelToElement = (el) => {
+    const container = scrollContainerRef.current;
+    if (!container || !el) return;
+    const containerRect = container.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const targetTop = container.scrollTop + (elRect.top - containerRect.top) - 16;
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+  };
 
   // Restore active conversation when returning from a cited document page
   useEffect(() => {
@@ -115,7 +126,10 @@ export default function AskFredChat({ onSwitchToSearch }) {
         question: q,
       };
       setMessages((prev) => [...prev, assistantMsg]);
-      setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+      // Scroll ONLY the chat container to the start of the new answer (never scroll the page to the footer)
+      requestAnimationFrame(() => {
+        scrollChatPanelToElement(latestMessageRef.current);
+      });
     } catch {
       setErrorBanner({
         message: 'Ask Fred AI research is temporarily unreachable. You can still search the approved archive directly.',
@@ -219,7 +233,10 @@ export default function AskFredChat({ onSwitchToSearch }) {
         </div>
 
         {/* Messages */}
-        <div className="p-5 sm:p-7 space-y-6 min-h-[260px] max-h-[65vh] overflow-y-auto">
+        <div
+          ref={scrollContainerRef}
+          className="p-5 sm:p-7 space-y-6 min-h-[260px] max-h-[65vh] overflow-y-auto"
+        >
           {messages.length === 0 ? (
             <div className="py-8 text-center max-w-xl mx-auto space-y-2">
               <p className="font-display font-bold text-text text-lg">
@@ -231,9 +248,10 @@ export default function AskFredChat({ onSwitchToSearch }) {
               </p>
             </div>
           ) : (
-            messages.map((msg) => (
+            messages.map((msg, idx) => (
               <div
                 key={msg.id}
+                ref={idx === messages.length - 1 ? latestMessageRef : null}
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
