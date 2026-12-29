@@ -942,9 +942,15 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
                 type="button"
                 disabled={saving || loading}
                 onClick={() => submitReview('approve_private')}
-                className="px-4 py-2 text-xs font-display font-bold uppercase border border-paper-dim text-paper rounded hover:bg-paper/10 cursor-pointer disabled:opacity-40"
+                className={`px-4 py-2 text-xs font-display font-bold uppercase border rounded cursor-pointer disabled:opacity-40 ${
+                  sourceClassification === 'book_narrative'
+                    ? 'bg-emerald-900/50 border-emerald-500 text-emerald-200 hover:bg-emerald-900/80'
+                    : 'border-paper-dim text-paper hover:bg-paper/10'
+                }`}
               >
-                Approve (Keep Private)
+                {sourceClassification === 'book_narrative'
+                  ? 'Approve as Private Book Knowledge'
+                  : 'Approve (Keep Private)'}
               </button>
             )}
             <button

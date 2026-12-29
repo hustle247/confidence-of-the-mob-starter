@@ -123,6 +123,7 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
         content: data.answer || data.reply || '',
         citations: data.citations || [],
         suggestedFollowUps: data.suggestedFollowUps || [],
+        bookReference: data.bookReference || null,
         insufficientEvidence: Boolean(data.insufficientEvidence),
         meta: data.meta || null,
         question: q,
@@ -496,6 +497,29 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
                   ) : (
                     <div className="whitespace-pre-line text-[0.95rem] leading-[1.7] font-body">
                       {msg.content}
+                    </div>
+                  )}
+
+                  {/* Inline "In the Book" Amazon Callout (when topic is referenced in private Book Knowledge) */}
+                  {msg.role === 'assistant' && msg.bookReference?.mentioned && (
+                    <div className="mt-4 rounded-[4px] bg-gradient-to-r from-[#241612] via-[#1c1310] to-[#171210] border border-stamp/50 p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <span className="block font-type text-[0.62rem] uppercase tracking-[0.16em] text-stamp">
+                          In the Book · {msg.bookReference.bookTitle || 'Confidence of the Mob'}
+                        </span>
+                        <p className="text-sm text-paper leading-snug">
+                          {msg.bookReference.ctaText ||
+                            "It's in the book — grab a copy of Confidence of the Mob if you haven't yet."}
+                        </p>
+                      </div>
+                      <a
+                        href={msg.bookReference.amazonUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-primary py-2 px-4 text-xs font-type uppercase tracking-[0.1em] shrink-0"
+                      >
+                        Get It on Amazon →
+                      </a>
                     </div>
                   )}
 

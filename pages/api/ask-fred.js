@@ -1,4 +1,5 @@
 import { getAdminSessionFromRequest } from '../../lib/ask-fred/auth.js';
+import { detectBookReference, loadPrivateBookCorpus } from '../../lib/ask-fred/book-knowledge.js';
 import { getAskFredConfig } from '../../lib/ask-fred/config.js';
 import {
   getReaderEntitlementByEmail,
@@ -105,7 +106,7 @@ export default async function handler(req, res) {
 
     // Single parallel prefetch — eliminates 8+ redundant sequential Supabase round-trips
     const startOfDayIso = getStartOfDayIso('America/New_York');
-    const [entitlement, preloadedPresets, preloadedCorpus, preloadedTodayEvents] =
+    const [entitlement, preloadedPresets, preloadedCorpus, preloadedTodayEvents, preloadedBookCorpus] =
       await Promise.all([
         activeEmail && !isAdmin
           ? getReaderEntitlementByEmail(activeEmail, config).catch(() => null)
@@ -113,7 +114,10 @@ export default async function handler(req, res) {
         listPresetQuestions(config).catch(() => []),
         listApprovedPublishedCorpus({ allowSynthetic }, config),
         listUsageEventsSince(startOfDayIso, config).catch(() => []),
+        loadPrivateBookCorpus({ allowSynthetic }, config).catch(() => []),
       ]);
+
+    const bookReference = detectBookReference(promptText, preloadedBookCorpus);
 
     const usedTodayBefore = countVisitorQuestionsInEvents(preloadedTodayEvents, visitorHash);
     const dailyLimit =
@@ -185,6 +189,7 @@ export default async function handler(req, res) {
         citations: presetCitations,
         insufficientEvidence: false,
         suggestedFollowUps: presetFollowUps,
+        bookReference,
         isPreset: true,
         validation: { valid: true, quotesChecked: 0, unverifiedQuotes: [], droppedSourcesCount: 0 },
         quota,
@@ -296,6 +301,7 @@ export default async function handler(req, res) {
       citations: result.citations,
       insufficientEvidence: result.insufficientEvidence,
       suggestedFollowUps: buildFollowUpSuggestions(result.citations, result.insufficientEvidence),
+      bookReference,
       validation: result.validation,
       quota,
       meta: {

@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { createAdminSessionToken } from '../lib/ask-fred/auth.js';
+import { AMAZON_BOOK_URL, detectBookReference } from '../lib/ask-fred/book-knowledge.js';
 import { getAskFredConfig } from '../lib/ask-fred/config.js';
 import { getDashboardOverview } from '../lib/ask-fred/db.js';
 import { rebuildEntireSearchIndex } from '../lib/ask-fred/file-search.js';
@@ -472,6 +473,39 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     );
     assert.equal(delConvRes.statusCode, 200);
     assert.equal(delConvRes.body.ok, true);
+
+    // 9. Private Book Knowledge: detects book mentions & returns Amazon CTA without leaking book text
+    const privateBookCorpus = [
+      {
+        document: {
+          id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          display_title: 'Confidence of the Mob (Full Book)',
+          source_classification: 'book_narrative',
+          publication_status: 'private',
+          review_status: 'approved',
+        },
+        pages: [
+          {
+            page_number: 42,
+            approved_transcription:
+              'Chapter 4 details how Bernard Goldfine and Sherman Adams triggered Boston Special Project Four inside the IRS.',
+          },
+        ],
+      },
+    ];
+    const bookHit = detectBookReference(
+      'What happened with Bernard Goldfine and Special Project Four?',
+      privateBookCorpus
+    );
+    assert.ok(bookHit && bookHit.mentioned === true);
+    assert.equal(bookHit.amazonUrl, AMAZON_BOOK_URL);
+    assert.equal(bookHit.excerpt, undefined, 'Must never leak book text or excerpts');
+
+    const bookMiss = detectBookReference(
+      'What was the weather in Tokyo in 1995?',
+      privateBookCorpus
+    );
+    assert.equal(bookMiss, null);
   } finally {
     process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
     fs.rmSync(tmpDir, { recursive: true, force: true });
