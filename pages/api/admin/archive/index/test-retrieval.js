@@ -1,5 +1,5 @@
 import { requireAdmin } from '../../../../../lib/ask-fred/auth.js';
-import { recordConversationTurn } from '../../../../../lib/ask-fred/db.js';
+import { appendUsageEvent, recordConversationTurn } from '../../../../../lib/ask-fred/db.js';
 import { askFredResearch } from '../../../../../lib/ask-fred/retrieval.js';
 import { searchTheBox } from '../../../../../lib/ask-fred/search-box.js';
 import { hashVisitorIdentifier } from '../../../../../lib/ask-fred/usage.js';
@@ -22,6 +22,39 @@ export default async function handler(req, res) {
         fuzzy: Boolean(fuzzy),
         allowSynthetic: true,
       });
+      if (String(question || '').trim()) {
+        try {
+          await appendUsageEvent({
+            event_type: 'search_box',
+            provider: 'postgresql_fts',
+            model: 'search_the_box',
+            visitor_hash: hashVisitorIdentifier(session.email),
+            latency_ms: result.latencyMs ?? null,
+            estimated_cost_usd: 0,
+            status: 'ok',
+            metadata: {
+              query: String(question).trim(),
+              totalCount: result.totalCount || 0,
+              exactCount: result.exactCount || 0,
+              approximateCount: result.approximateCount || 0,
+              fuzzy: Boolean(fuzzy),
+              user_email: session.email,
+              user_name: 'Archive Administrator',
+              interest_reason: 'researcher',
+              source: 'admin_lab',
+              topMatches: (result.results || []).slice(0, 5).map((r) => ({
+                document_id: r.document_id,
+                document_title: r.display_title,
+                page_number: r.page_number,
+                page_verified: true,
+                internal_url: r.internal_url,
+              })),
+            },
+          });
+        } catch (logErr) {
+          console.warn('[Admin Retrieval Test] Mode B log skipped:', logErr.message);
+        }
+      }
       return res.status(200).json({ mode: 'search_box', ...result });
     }
 

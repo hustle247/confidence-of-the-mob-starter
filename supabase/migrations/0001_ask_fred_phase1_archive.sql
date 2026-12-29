@@ -470,7 +470,8 @@ create policy "Public can view public verified entities"
 -- policies and are accessible solely through server-side service_role calls.
 
 -- Safe Public View: exposes approved transcription only (never raw_ocr_text or private paths)
-create or replace view public.public_archive_pages as
+create or replace view public.public_archive_pages
+with (security_invoker = true) as
 select
   p.id as page_id,
   p.document_id,

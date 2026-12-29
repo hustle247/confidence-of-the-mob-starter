@@ -209,6 +209,15 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     await adminConversationsHandler({ method: 'GET', headers: {}, query: {} }, unauthLogsRes);
     assert.equal(unauthLogsRes.statusCode, 401);
 
+    // Also run a zero-result Mode B search so we verify zero-result searches are logged
+    const zeroSearchRes = createMockRes();
+    await searchHandler(
+      { method: 'GET', headers: { cookie: readerCookie }, query: { q: 'zzznonexistentterm999', fuzzy: 'false' } },
+      zeroSearchRes
+    );
+    assert.equal(zeroSearchRes.statusCode, 200);
+    assert.equal(zeroSearchRes.body.totalCount, 0);
+
     const cfg = getAskFredConfig();
     const adminToken = createAdminSessionToken(
       { email: 'admin@confidenceofthemob.com', role: 'admin' },
@@ -219,13 +228,16 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
       {
         method: 'GET',
         headers: { cookie: `${cfg.auth.sessionCookieName}=${adminToken}` },
-        query: { limit: '20' },
+        query: { limit: '20', mode: 'ask_fred' },
       },
       logsRes
     );
     assert.equal(logsRes.statusCode, 200);
     assert.equal(logsRes.body.summary.totalQuestions, 1);
+    assert.equal(logsRes.body.summary.totalSearches, 2);
+    assert.equal(logsRes.body.summary.zeroResultSearches, 1);
     assert.equal(logsRes.body.summary.helpfulCount, 1);
+    assert.equal(logsRes.body.logs[0].entry_type, 'mode_a_ask_fred');
     assert.equal(logsRes.body.logs[0].question, 'What do the records say about Maverick Square in East Boston?');
     assert.equal(logsRes.body.logs[0].user_email, 'maria@example.com');
     assert.equal(logsRes.body.logs[0].user_name, 'Maria Rossi');
@@ -233,6 +245,42 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     assert.ok(logsRes.body.logs[0].answer.length > 10);
     assert.ok(logsRes.body.logs[0].citations.length >= 1);
     assert.equal(logsRes.body.logs[0].feedback.length, 1);
+
+    // Mode B filter returns logged searches including zero-result searches
+    const modeBLogsRes = createMockRes();
+    await adminConversationsHandler(
+      {
+        method: 'GET',
+        headers: { cookie: `${cfg.auth.sessionCookieName}=${adminToken}` },
+        query: { limit: '20', mode: 'search_box' },
+      },
+      modeBLogsRes
+    );
+    assert.equal(modeBLogsRes.statusCode, 200);
+    assert.equal(modeBLogsRes.body.logs.length, 2);
+    const zeroEntry = modeBLogsRes.body.logs.find((l) => l.question === 'zzznonexistentterm999');
+    assert.ok(zeroEntry, 'Expected zero-result Mode B search to be logged');
+    assert.equal(zeroEntry.entry_type, 'mode_b_search');
+    assert.equal(zeroEntry.result_count, 0);
+    assert.equal(zeroEntry.insufficient_evidence, true);
+    assert.equal(zeroEntry.user_email, 'maria@example.com');
+
+    // CSV export returns text/csv with both Mode A and Mode B entries
+    const csvRes = createMockRes();
+    await adminConversationsHandler(
+      {
+        method: 'GET',
+        headers: { cookie: `${cfg.auth.sessionCookieName}=${adminToken}` },
+        query: { format: 'csv', mode: 'all' },
+      },
+      csvRes
+    );
+    assert.equal(csvRes.statusCode, 200);
+    assert.match(String(csvRes.headers['content-type'] || ''), /text\/csv/i);
+    assert.match(String(csvRes.body), /Timestamp,Mode,Source,Status/);
+    assert.match(String(csvRes.body), /Mode A · Ask Fred/);
+    assert.match(String(csvRes.body), /Mode B · Search the Box/);
+    assert.match(String(csvRes.body), /zzznonexistentterm999/);
 
     // 4. Sign-in link (magic_link) & Forgot Password (reset_password) return identical generic "Check your email" message
     const magicExisting = createMockRes();
