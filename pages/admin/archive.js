@@ -48,6 +48,7 @@ export default function AdminArchivePage() {
   const [bulkCollectionId, setBulkCollectionId] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [reviewDocumentId, setReviewDocumentId] = useState(null);
+  const [resolvedUploadDocIds, setResolvedUploadDocIds] = useState([]);
   const [statusMessage, setStatusMessage] = useState('');
 
   // Check session
@@ -307,6 +308,7 @@ export default function AdminArchivePage() {
           {activeTab === 'upload' && (
             <ArchiveUploadPanel
               collections={collections}
+              resolvedDocumentIds={resolvedUploadDocIds}
               onCollectionCreated={(col) => setCollections((prev) => [...prev, col])}
               onUploadFinished={refreshAll}
               onOpenReview={(docId) => setReviewDocumentId(docId)}
@@ -708,7 +710,17 @@ export default function AdminArchivePage() {
                 setCollections((prev) => (prev.some((c) => c.id === col.id) ? prev : [...prev, col]))
               }
               onClose={() => setReviewDocumentId(null)}
-              onSaved={refreshAll}
+              onSaved={(info) => {
+                if (
+                  info?.documentId &&
+                  ['approve_publish', 'approve_private', 'reject'].includes(info.action)
+                ) {
+                  setResolvedUploadDocIds((prev) =>
+                    prev.includes(info.documentId) ? prev : [...prev, info.documentId]
+                  );
+                }
+                refreshAll();
+              }}
             />
           )}
         </main>

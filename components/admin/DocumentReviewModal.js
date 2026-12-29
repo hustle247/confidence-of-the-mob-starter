@@ -358,7 +358,7 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
         `Saved (${action.replace(/_/g, ' ')}) — Version ${data.document?.version_number || ''}${syncNote}`
       );
       await loadDetail();
-      onSaved?.();
+      onSaved?.({ action, documentId });
     } catch (err) {
       setError(err.message);
     } finally {

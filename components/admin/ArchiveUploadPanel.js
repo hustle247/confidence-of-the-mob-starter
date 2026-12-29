@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ALLOWED_EXTENSIONS, DOCUMENT_TYPES, SOURCE_CLASSIFICATIONS } from '../../lib/ask-fred/constants';
 
 async function computeFileSha256Browser(file) {
@@ -14,7 +14,13 @@ async function computeFileSha256Browser(file) {
   }
 }
 
-export default function ArchiveUploadPanel({ collections, onCollectionCreated, onUploadFinished, onOpenReview }) {
+export default function ArchiveUploadPanel({
+  collections,
+  resolvedDocumentIds = [],
+  onCollectionCreated,
+  onUploadFinished,
+  onOpenReview,
+}) {
   const fileInputRef = useRef(null);
   const xhrMapRef = useRef(new Map());
 
@@ -31,6 +37,16 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
   const [creatingCol, setCreatingCol] = useState(false);
 
   const [queue, setQueue] = useState([]);
+
+  // Automatically clear items from the upload progress list once reviewed & published/approved/rejected
+  useEffect(() => {
+    if (!resolvedDocumentIds || resolvedDocumentIds.length === 0) return;
+    const resolvedSet = new Set(resolvedDocumentIds);
+    setQueue((prev) => {
+      const next = prev.filter((item) => !item.documentId || !resolvedSet.has(item.documentId));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [resolvedDocumentIds]);
 
   const updateItem = (localId, patch) => {
     setQueue((prev) => prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item)));
