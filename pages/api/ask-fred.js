@@ -250,6 +250,23 @@ export default async function handler(req, res) {
       return res.status(result.statusCode || 400).json(errPayload);
     }
 
+    // When the public digitized archive doesn't cover the topic yet, but the private book DOES,
+    // replace the generic refusal with a clear, non-contradictory bridge to the book.
+    const isBookOnlyHit = Boolean(result.insufficientEvidence && bookReference?.mentioned);
+    const displayAnswer = isBookOnlyHit
+      ? "I don't have a digitized document on this in the online archive yet — **but this is covered in *Confidence of the Mob*.**\n\nWe're continually digitizing and releasing records from Fred G. Pastore's original box. In the meantime, you can read the full story in the book below."
+      : result.answer;
+
+    const enrichedBookReference = bookReference
+      ? {
+          ...bookReference,
+          bookOnly: isBookOnlyHit,
+          ctaText: isBookOnlyHit
+            ? 'Read the full story in Confidence of the Mob.'
+            : "Want the full story? This is also covered in Confidence of the Mob — grab a copy if you haven't yet.",
+        }
+      : null;
+
     // Best-effort persistence of prompt, answer, user email/profile, and verified citations
     let savedTurn = null;
     try {
@@ -262,7 +279,7 @@ export default async function handler(req, res) {
           userName: entitlement?.full_name || readerSession?.name || null,
           interestReason: entitlement?.interest_reason || readerSession?.reason || null,
           userQuestion: promptText,
-          assistantAnswer: result.answer,
+          assistantAnswer: displayAnswer,
           citations: result.citations,
           modelUsed: result.meta?.model || null,
           insufficientEvidence: Boolean(result.insufficientEvidence),
@@ -274,6 +291,7 @@ export default async function handler(req, res) {
             ...(result.validation || {}),
             provider: result.meta?.provider || null,
             source: isAdmin ? 'admin_preview' : 'public_ask_fred',
+            book_mentioned: Boolean(bookReference?.mentioned),
           },
         },
         config
@@ -296,12 +314,12 @@ export default async function handler(req, res) {
     const finalPayload = {
       conversationId: savedTurn?.conversationId || conversationId || null,
       messageId: savedTurn?.assistantMessageId || null,
-      reply: result.answer,
-      answer: result.answer,
+      reply: displayAnswer,
+      answer: displayAnswer,
       citations: result.citations,
       insufficientEvidence: result.insufficientEvidence,
       suggestedFollowUps: buildFollowUpSuggestions(result.citations, result.insufficientEvidence),
-      bookReference,
+      bookReference: enrichedBookReference,
       validation: result.validation,
       quota,
       meta: {
