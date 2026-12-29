@@ -242,7 +242,7 @@ export default function ArchiveUploadPanel({ collections, onCollectionCreated, o
               </p>
             </div>
             <span className="font-type text-[0.65rem] uppercase tracking-[0.14em] text-paper-dim">
-              Max 50 MB / file
+              Max 200 MB / file
             </span>
           </div>
 
