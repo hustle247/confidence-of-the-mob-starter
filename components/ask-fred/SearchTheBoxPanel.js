@@ -25,6 +25,80 @@ function renderHighlightedExcerpt(excerpt = '') {
   });
 }
 
+/**
+ * Groups page-level Mode B results into one card per document,
+ * then groups those documents under their assigned Collections.
+ */
+function groupResultsByCollectionAndDocument(results = [], collections = []) {
+  const collectionNameById = new Map(
+    (collections || []).map((c) => [c.id, c.name])
+  );
+
+  // 1. Deduplicate subpages into a single document entry (preserving sort order)
+  const docMap = new Map();
+  for (const row of results || []) {
+    if (!docMap.has(row.document_id)) {
+      docMap.set(row.document_id, {
+        document_id: row.document_id,
+        display_title: row.display_title,
+        document_type: row.document_type,
+        source_classification: row.source_classification,
+        document_date_raw: row.document_date_raw,
+        collection_id: row.collection_id || null,
+        collection_name:
+          (row.collection_id && collectionNameById.get(row.collection_id)) || 'General Archive',
+        match_type: row.match_type,
+        best_page_number: row.page_number,
+        best_internal_url: row.internal_url,
+        best_excerpt: row.excerpt || '',
+        pages: [row.page_number],
+      });
+    } else {
+      const existing = docMap.get(row.document_id);
+      if (!existing.pages.includes(row.page_number)) {
+        existing.pages.push(row.page_number);
+      }
+      if (row.match_type === 'exact' && existing.match_type !== 'exact') {
+        existing.match_type = 'exact';
+        existing.best_page_number = row.page_number;
+        existing.best_internal_url = row.internal_url;
+        if (row.excerpt) existing.best_excerpt = row.excerpt;
+      }
+      if (!existing.best_excerpt && row.excerpt) {
+        existing.best_excerpt = row.excerpt;
+      }
+    }
+  }
+
+  const uniqueDocs = Array.from(docMap.values()).map((doc) => ({
+    ...doc,
+    pages: [...doc.pages].sort((a, b) => a - b),
+  }));
+
+  // 2. Group unique documents by Collection
+  const groupMap = new Map();
+  for (const doc of uniqueDocs) {
+    const key = doc.collection_id || '__unassigned__';
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        key,
+        collectionId: doc.collection_id,
+        collectionName: doc.collection_name,
+        documents: [],
+      });
+    }
+    groupMap.get(key).documents.push(doc);
+  }
+
+  const groups = Array.from(groupMap.values()).sort((a, b) => {
+    if (a.key === '__unassigned__') return 1;
+    if (b.key === '__unassigned__') return -1;
+    return a.collectionName.localeCompare(b.collectionName);
+  });
+
+  return { uniqueDocs, groups };
+}
+
 export default function SearchTheBoxPanel() {
   const [q, setQ] = useState('');
   const [documentType, setDocumentType] = useState('');
@@ -262,90 +336,126 @@ export default function SearchTheBoxPanel() {
         </div>
       )}
 
-      {/* Results Header & Counts */}
-      {data && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 font-type text-xs text-text-dim">
-            <div>
-              Showing <strong className="text-text">{data.results?.length || 0}</strong> of{' '}
-              <strong className="text-text">{data.totalCount || 0}</strong> matching page(s)
-              {q.trim() && (
-                <>
-                  {' '}· <span className="text-emerald-300">{data.exactCount || 0} exact</span> ·{' '}
-                  <span className="text-amber-300">{data.approximateCount || 0} approximate</span>
-                </>
-              )}
+      {/* Results Header & Counts (Grouped by Collection & Document) */}
+      {data && (() => {
+        const { uniqueDocs, groups } = groupResultsByCollectionAndDocument(
+          data.results || [],
+          data.collections || []
+        );
+        const hasSearchQuery = Boolean(q.trim());
+
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-type text-xs text-text-dim">
+              <div>
+                Showing <strong className="text-text">{uniqueDocs.length}</strong>{' '}
+                document{uniqueDocs.length === 1 ? '' : 's'} ({data.results?.length || 0} page
+                {(data.results?.length || 0) === 1 ? '' : 's'})
+                {hasSearchQuery && (
+                  <>
+                    {' '}· <span className="text-emerald-300">{data.exactCount || 0} exact</span> ·{' '}
+                    <span className="text-amber-300">{data.approximateCount || 0} approximate</span>
+                  </>
+                )}
+              </div>
+              <span>Exhaustive Approved Corpus Search · {data.latencyMs} ms</span>
             </div>
-            <span>Exhaustive Approved Corpus Search · {data.latencyMs} ms</span>
-          </div>
 
-          {data.results?.length === 0 ? (
-            <div className="bg-ink-2 border border-rule rounded-[6px] p-10 text-center space-y-2">
-              <p className="font-display font-bold text-text">No matching approved pages found.</p>
-              <p className="text-sm text-text-dim">
-                Try broadening your keywords, removing date filters, or enabling fuzzy matching for historical spellings.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {data.results.map((item) => {
-                const viewerHref = q.trim()
-                  ? `${item.internal_url}&highlight=${encodeURIComponent(q.replace(/"/g, '').trim())}`
-                  : item.internal_url;
-
-                return (
-                  <article
-                    key={`${item.document_id}-${item.page_number}`}
-                    className="bg-ink-2 border border-rule hover:border-paper-dim rounded-[6px] p-5 transition-colors"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
-                          {item.match_type === 'exact' && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/70 text-emerald-300 font-type text-[0.62rem] uppercase">
-                              Exact Match
-                            </span>
-                          )}
-                          {item.match_type === 'approximate' && (
-                            <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/70 text-amber-300 font-type text-[0.62rem] uppercase">
-                              Approximate Match
-                            </span>
-                          )}
-                          <span className="px-2 py-0.5 rounded bg-ink border border-rule text-paper-dim font-type text-[0.62rem] uppercase">
-                            {String(item.source_classification || '').replace(/_/g, ' ')}
-                          </span>
-                          <span className="font-type text-[0.66rem] text-text-dim">
-                            {item.document_date_raw || 'Date unverified'} · Page {item.page_number}
-                          </span>
-                        </div>
-
-                        <h3 className="font-display font-bold text-lg text-text">
-                          <Link href={viewerHref} className="hover:text-paper transition-colors">
-                            {item.display_title}
-                          </Link>
-                        </h3>
-                      </div>
-
-                      <Link
-                        href={viewerHref}
-                        className="px-3.5 py-2 text-xs font-type uppercase bg-ink border border-rule hover:border-stamp text-paper rounded shrink-0"
-                      >
-                        Open Page {item.page_number} →
-                      </Link>
+            {uniqueDocs.length === 0 ? (
+              <div className="bg-ink-2 border border-rule rounded-[6px] p-10 text-center space-y-2">
+                <p className="font-display font-bold text-text">No matching approved documents found.</p>
+                <p className="text-sm text-text-dim">
+                  Try broadening your keywords, removing date filters, or enabling fuzzy matching for historical spellings.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-7">
+                {groups.map((group) => (
+                  <div key={group.key} className="space-y-3">
+                    {/* Collection Section Header */}
+                    <div className="flex items-center justify-between gap-3 border-b border-rule pb-2">
+                      <h3 className="font-type text-xs uppercase tracking-[0.16em] text-paper flex items-center gap-2">
+                        <span className="inline-block w-2 h-2 rounded-full bg-stamp" />
+                        <span>{group.collectionName}</span>
+                      </h3>
+                      <span className="font-type text-[0.66rem] uppercase text-text-dim">
+                        {group.documents.length} document{group.documents.length === 1 ? '' : 's'}
+                      </span>
                     </div>
 
-                    {item.excerpt && (
-                      <p className="text-sm text-text-dim mt-2.5 leading-relaxed font-body">
-                        {renderHighlightedExcerpt(item.excerpt)}
-                      </p>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+                    {/* One Card Per Document */}
+                    <div className="space-y-3">
+                      {group.documents.map((doc) => {
+                        const targetPage = hasSearchQuery ? doc.best_page_number : doc.pages[0] || 1;
+                        const baseUrl = `/archive/document/${doc.document_id}?page=${targetPage}`;
+                        const viewerHref = hasSearchQuery
+                          ? `${baseUrl}&highlight=${encodeURIComponent(q.replace(/"/g, '').trim())}`
+                          : baseUrl;
+
+                        return (
+                          <article
+                            key={doc.document_id}
+                            className="bg-ink-2 border border-rule hover:border-paper-dim rounded-[6px] p-5 transition-colors"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2 mb-1">
+                                  {hasSearchQuery && doc.match_type === 'exact' && (
+                                    <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/70 text-emerald-300 font-type text-[0.62rem] uppercase">
+                                      Exact Match
+                                    </span>
+                                  )}
+                                  {hasSearchQuery && doc.match_type === 'approximate' && (
+                                    <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-700/70 text-amber-300 font-type text-[0.62rem] uppercase">
+                                      Approximate Match
+                                    </span>
+                                  )}
+                                  <span className="px-2 py-0.5 rounded bg-ink border border-rule text-paper-dim font-type text-[0.62rem] uppercase">
+                                    {String(doc.source_classification || '').replace(/_/g, ' ')}
+                                  </span>
+                                  <span className="font-type text-[0.66rem] text-text-dim">
+                                    {doc.document_date_raw || 'Date unverified'} ·{' '}
+                                    {hasSearchQuery
+                                      ? doc.pages.length > 1
+                                        ? `Matched on pages ${doc.pages.join(', ')}`
+                                        : `Matched on Page ${doc.pages[0]}`
+                                      : `${doc.pages.length} page${doc.pages.length === 1 ? '' : 's'}`}
+                                  </span>
+                                </div>
+
+                                <h4 className="font-display font-bold text-lg text-text">
+                                  <Link href={viewerHref} className="hover:text-paper transition-colors">
+                                    {doc.display_title}
+                                  </Link>
+                                </h4>
+                              </div>
+
+                              <Link
+                                href={viewerHref}
+                                className="px-3.5 py-2 text-xs font-type uppercase bg-ink border border-rule hover:border-stamp text-paper rounded shrink-0"
+                              >
+                                {hasSearchQuery && targetPage > 1
+                                  ? `Open Document (p.${targetPage}) →`
+                                  : 'Open Document →'}
+                              </Link>
+                            </div>
+
+                            {doc.best_excerpt && (
+                              <p className="text-sm text-text-dim mt-2.5 leading-relaxed font-body">
+                                {renderHighlightedExcerpt(doc.best_excerpt)}
+                              </p>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </section>
   );
 }
