@@ -2,12 +2,19 @@ import { getAdminSessionFromRequest } from '../../lib/ask-fred/auth.js';
 import { getAskFredConfig } from '../../lib/ask-fred/config.js';
 import {
   getReaderEntitlementByEmail,
+  listApprovedPublishedCorpus,
+  listPresetQuestions,
+  listUsageEventsSince,
   recordConversationTurn,
 } from '../../lib/ask-fred/db.js';
 import { findMatchingApprovedPreset } from '../../lib/ask-fred/presets.js';
 import { getReaderSessionFromRequest } from '../../lib/ask-fred/reader-auth.js';
 import { askFredResearch } from '../../lib/ask-fred/retrieval.js';
-import { countVisitorQuestionsToday, hashVisitorIdentifier } from '../../lib/ask-fred/usage.js';
+import {
+  countVisitorQuestionsInEvents,
+  getStartOfDayIso,
+  hashVisitorIdentifier,
+} from '../../lib/ask-fred/usage.js';
 
 function getVisitorIdentifier(req) {
   const forwarded = req.headers?.['x-forwarded-for'];
@@ -37,6 +44,14 @@ function buildFollowUpSuggestions(citations = [], insufficientEvidence = false) 
   return suggestions.slice(0, 3);
 }
 
+function writeSseEvent(res, eventName, payload) {
+  if (res.writableEnded) return;
+  res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+  if (typeof res.flush === 'function') {
+    res.flush();
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', ['POST']);
@@ -62,39 +77,56 @@ export default async function handler(req, res) {
     });
   }
 
-  const { question, message, history = [], advancedMode = false, conversationId = null } = req.body || {};
+  const {
+    question,
+    message,
+    history = [],
+    advancedMode = false,
+    conversationId = null,
+    stream = false,
+  } = req.body || {};
   const promptText = String(question ?? message ?? '').trim();
 
   if (!promptText) {
     return res.status(400).json({ error: 'Please enter a research question.' });
   }
 
+  const wantsStream =
+    Boolean(stream) ||
+    String(req.headers?.accept || '').toLowerCase().includes('text/event-stream');
+
+  let sseStarted = false;
+
   try {
     const activeEmail = readerSession?.email || adminSession?.email || null;
     const visitorId = activeEmail || getVisitorIdentifier(req);
     const visitorHash = hashVisitorIdentifier(visitorId);
+    const allowSynthetic = config.providerMode === 'mock';
 
-    // Load reader entitlement once (for profile logging & daily quota)
-    let entitlement = null;
-    if (activeEmail && !isAdmin) {
-      try {
-        entitlement = await getReaderEntitlementByEmail(activeEmail, config);
-      } catch {
-        // Non-fatal
-      }
-    }
+    // Single parallel prefetch — eliminates 8+ redundant sequential Supabase round-trips
+    const startOfDayIso = getStartOfDayIso('America/New_York');
+    const [entitlement, preloadedPresets, preloadedCorpus, preloadedTodayEvents] =
+      await Promise.all([
+        activeEmail && !isAdmin
+          ? getReaderEntitlementByEmail(activeEmail, config).catch(() => null)
+          : Promise.resolve(null),
+        listPresetQuestions(config).catch(() => []),
+        listApprovedPublishedCorpus({ allowSynthetic }, config),
+        listUsageEventsSince(startOfDayIso, config).catch(() => []),
+      ]);
+
+    const usedTodayBefore = countVisitorQuestionsInEvents(preloadedTodayEvents, visitorHash);
+    const dailyLimit =
+      activeEmail && !isAdmin
+        ? entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay
+        : null;
 
     // 1. Check pre-approved Preset Questions FIRST (instant, $0 AI cost, does NOT count toward daily quota)
-    let matchedPreset = null;
-    try {
-      matchedPreset = await findMatchingApprovedPreset(
-        promptText,
-        { allowSynthetic: config.providerMode === 'mock' },
-        config
-      );
-    } catch (presetErr) {
-      console.warn('[Public Ask Fred] Preset lookup skipped:', presetErr.message);
-    }
+    const matchedPreset = await findMatchingApprovedPreset(
+      promptText,
+      { allowSynthetic, preloadedPresets, preloadedCorpus },
+      config
+    );
 
     if (matchedPreset) {
       const presetCitations = Array.isArray(matchedPreset.citations) ? matchedPreset.citations : [];
@@ -135,20 +167,14 @@ export default async function handler(req, res) {
         console.warn('[Public Ask Fred] Preset log skipped:', logErr.message);
       }
 
-      // Return current quota UNCHANGED (presets never consume free daily questions)
-      let quota = null;
-      if (activeEmail && !isAdmin) {
-        const dailyLimit =
-          entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
-        if (dailyLimit != null && dailyLimit > 0) {
-          const usedToday = await countVisitorQuestionsToday(visitorHash, config);
-          quota = {
-            dailyLimit,
-            usedToday,
-            remainingToday: Math.max(0, dailyLimit - usedToday),
-          };
-        }
-      }
+      const quota =
+        dailyLimit != null && dailyLimit > 0
+          ? {
+              dailyLimit,
+              usedToday: usedTodayBefore,
+              remainingToday: Math.max(0, dailyLimit - usedTodayBefore),
+            }
+          : null;
 
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json({
@@ -172,19 +198,24 @@ export default async function handler(req, res) {
     }
 
     // 2. Per-account free-tier daily question limit (applies only to live Gemini calls)
-    if (activeEmail && !isAdmin) {
-      const dailyLimit =
-        entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
-      if (dailyLimit != null && dailyLimit > 0) {
-        const usedToday = await countVisitorQuestionsToday(visitorHash, config);
-        if (usedToday >= dailyLimit) {
-          return res.status(429).json({
-            error: `You have used all ${dailyLimit} free Ask Fred questions for today. Check back tomorrow, or use "Search the Box" anytime for unlimited document search.`,
-            reason: 'account_daily_limit',
-            fallbackModeAvailable: 'search_the_box',
-          });
-        }
-      }
+    if (dailyLimit != null && dailyLimit > 0 && usedTodayBefore >= dailyLimit) {
+      return res.status(429).json({
+        error: `You have used all ${dailyLimit} free Ask Fred questions for today. Check back tomorrow, or use "Search the Box" anytime for unlimited document search.`,
+        reason: 'account_daily_limit',
+        fallbackModeAvailable: 'search_the_box',
+      });
+    }
+
+    // 3. Optional SSE streaming for live Gemini generation
+    let onDelta = null;
+    if (wantsStream && typeof res.write === 'function') {
+      sseStarted = true;
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      onDelta = (piece) => writeSseEvent(res, 'delta', { text: piece });
     }
 
     const result = await askFredResearch({
@@ -194,16 +225,24 @@ export default async function handler(req, res) {
       advancedMode: Boolean(advancedMode) && (isAdmin || Boolean(entitlement?.allow_advanced_model)),
       visitorId,
       isAdmin,
-      allowSynthetic: config.providerMode === 'mock',
+      allowSynthetic,
+      preloadedCorpus,
+      preloadedTodayEvents,
+      onDelta,
       config,
     });
 
     if (!result.ok) {
-      return res.status(result.statusCode || 400).json({
+      const errPayload = {
         error: result.error,
         reason: result.reason || null,
         fallbackModeAvailable: result.fallbackModeAvailable || 'search_the_box',
-      });
+      };
+      if (sseStarted) {
+        writeSseEvent(res, 'error', errPayload);
+        return res.end();
+      }
+      return res.status(result.statusCode || 400).json(errPayload);
     }
 
     // Best-effort persistence of prompt, answer, user email/profile, and verified citations
@@ -238,22 +277,18 @@ export default async function handler(req, res) {
       console.warn('[Public Ask Fred] Conversation log skipped:', logErr.message);
     }
 
-    let quota = null;
-    if (activeEmail && !isAdmin) {
-      const dailyLimit =
-        entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
-      if (dailyLimit != null && dailyLimit > 0) {
-        const usedToday = await countVisitorQuestionsToday(visitorHash, config);
-        quota = {
-          dailyLimit,
-          usedToday,
-          remainingToday: Math.max(0, dailyLimit - usedToday),
-        };
-      }
-    }
+    // Compute updated quota in memory (avoids an extra Supabase round-trip)
+    const usedTodayAfter = result.cached ? usedTodayBefore : usedTodayBefore + 1;
+    const quota =
+      dailyLimit != null && dailyLimit > 0
+        ? {
+            dailyLimit,
+            usedToday: usedTodayAfter,
+            remainingToday: Math.max(0, dailyLimit - usedTodayAfter),
+          }
+        : null;
 
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json({
+    const finalPayload = {
       conversationId: savedTurn?.conversationId || conversationId || null,
       messageId: savedTurn?.assistantMessageId || null,
       reply: result.answer,
@@ -268,13 +303,26 @@ export default async function handler(req, res) {
         latencyMs: result.meta.latencyMs,
         cached: Boolean(result.cached),
       },
-    });
+    };
+
+    if (sseStarted) {
+      writeSseEvent(res, 'final', finalPayload);
+      return res.end();
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json(finalPayload);
   } catch (err) {
     console.error('[Public Ask Fred Error]', err);
-    return res.status(503).json({
+    const errPayload = {
       error:
         'Ask Fred AI research is temporarily unavailable. You can still search all approved documents using "Search the Box."',
       fallbackModeAvailable: 'search_the_box',
-    });
+    };
+    if (sseStarted) {
+      writeSseEvent(res, 'error', errPayload);
+      return res.end();
+    }
+    return res.status(503).json(errPayload);
   }
 }

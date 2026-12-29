@@ -89,23 +89,131 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
 
     setErrorBanner(null);
     const userMsg = { id: `u-${Date.now()}`, role: 'user', content: q };
+    const priorHistory = messages.slice(-6).map((m) => ({ role: m.role, content: m.content }));
     const nextHistory = [...messages, userMsg];
     setMessages(nextHistory);
     setInput('');
     setLoading(true);
 
+    const streamingId = `a-stream-${Date.now()}`;
+    let streamBubbleAdded = false;
+
+    const finalizeAssistant = (data) => {
+      if (data.quota) onQuotaUpdated?.(data.quota);
+      if (data.conversationId) setConversationId(data.conversationId);
+
+      const finalMsg = {
+        id: data.messageId || `a-${Date.now()}`,
+        messageId: data.messageId || null,
+        role: 'assistant',
+        content: data.answer || data.reply || '',
+        citations: data.citations || [],
+        suggestedFollowUps: data.suggestedFollowUps || [],
+        insufficientEvidence: Boolean(data.insufficientEvidence),
+        meta: data.meta || null,
+        question: q,
+        streaming: false,
+      };
+
+      setMessages((prev) =>
+        streamBubbleAdded
+          ? prev.map((m) => (m.id === streamingId ? finalMsg : m))
+          : [...prev, finalMsg]
+      );
+      requestAnimationFrame(() => {
+        scrollChatPanelToElement(latestMessageRef.current);
+      });
+    };
+
     try {
       const res = await fetch('/api/ask-fred', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream, application/json',
+        },
         body: JSON.stringify({
           question: q,
           conversationId,
-          history: messages.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+          stream: true,
+          history: priorHistory,
         }),
       });
-      const data = await res.json();
 
+      const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+
+      // SSE Streaming Path (live Gemini answers stream token-by-token)
+      if (res.ok && contentType.includes('text/event-stream') && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let streamedText = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const events = buffer.split('\n\n');
+          buffer = events.pop() || '';
+
+          for (const rawEvent of events) {
+            const eventMatch = rawEvent.match(/^event:\s*(.+)$/m);
+            const dataMatch = rawEvent.match(/^data:\s*(.+)$/m);
+            if (!dataMatch) continue;
+            const eventName = eventMatch ? eventMatch[1].trim() : 'message';
+            let payload = null;
+            try {
+              payload = JSON.parse(dataMatch[1]);
+            } catch {
+              continue;
+            }
+
+            if (eventName === 'delta' && payload?.text) {
+              streamedText += payload.text;
+              if (!streamBubbleAdded) {
+                streamBubbleAdded = true;
+                setMessages((prev) => [
+                  ...prev,
+                  {
+                    id: streamingId,
+                    role: 'assistant',
+                    content: streamedText,
+                    citations: [],
+                    suggestedFollowUps: [],
+                    streaming: true,
+                    question: q,
+                  },
+                ]);
+                requestAnimationFrame(() => {
+                  scrollChatPanelToElement(latestMessageRef.current);
+                });
+              } else {
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === streamingId ? { ...m, content: streamedText } : m))
+                );
+              }
+            } else if (eventName === 'final') {
+              finalizeAssistant(payload);
+            } else if (eventName === 'error') {
+              if (streamBubbleAdded) {
+                setMessages((prev) => prev.filter((m) => m.id !== streamingId));
+              }
+              if (payload?.reason === 'account_daily_limit' || payload?.reason === 'rate_limited') {
+                onQuotaUpdated?.({ remainingToday: 0 });
+              }
+              setErrorBanner({
+                message: payload?.error || 'Unable to process your question right now.',
+                showFallback: Boolean(payload?.fallbackModeAvailable),
+              });
+            }
+          }
+        }
+        return;
+      }
+
+      // Standard JSON Path (instant Preset hits, errors, or non-streaming responses)
+      const data = await res.json();
       if (!res.ok) {
         if (res.status === 429 && (data.reason === 'account_daily_limit' || data.reason === 'rate_limited')) {
           onQuotaUpdated?.({ remainingToday: 0 });
@@ -117,31 +225,11 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
         return;
       }
 
-      if (data.quota) {
-        onQuotaUpdated?.(data.quota);
-      }
-
-      if (data.conversationId) {
-        setConversationId(data.conversationId);
-      }
-
-      const assistantMsg = {
-        id: data.messageId || `a-${Date.now()}`,
-        messageId: data.messageId || null,
-        role: 'assistant',
-        content: data.answer || data.reply || '',
-        citations: data.citations || [],
-        suggestedFollowUps: data.suggestedFollowUps || [],
-        insufficientEvidence: Boolean(data.insufficientEvidence),
-        meta: data.meta || null,
-        question: q,
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
-      // Scroll ONLY the chat container to the start of the new answer (never scroll the page to the footer)
-      requestAnimationFrame(() => {
-        scrollChatPanelToElement(latestMessageRef.current);
-      });
+      finalizeAssistant(data);
     } catch {
+      if (streamBubbleAdded) {
+        setMessages((prev) => prev.filter((m) => m.id !== streamingId));
+      }
       setErrorBanner({
         message: 'Ask Fred AI research is temporarily unreachable. You can still search the approved archive directly.',
         showFallback: true,
