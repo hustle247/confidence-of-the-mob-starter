@@ -458,3 +458,29 @@ test('Changing Date Precision auto-fills exact YYYY-MM-DD from document text and
   const toUnknown = formatHistoricalDateForPrecision({ precision: 'unknown', currentValue: '1961', text: sampleText });
   assert.equal(toUnknown.value, '');
 });
+
+test('purgeDocumentStorage deletes all original, OCR, and public files for one document without touching siblings', async () => {
+  const { purgeDocumentStorage, writeObject, listObjectsByPrefix } = await import('../lib/ask-fred/storage.js');
+  const { tmpDir, config } = createTempTestConfig();
+  try {
+    const docA = '11111111-1111-1111-1111-111111111111';
+    const docB = '22222222-2222-2222-2222-222222222222';
+
+    await writeObject({ objectPath: `archive/${docA}/original/original.pdf`, buffer: Buffer.from('%PDF-1.4 A'), visibility: 'private', config });
+    await writeObject({ objectPath: `archive/${docA}/ocr/raw.json`, buffer: Buffer.from('{}'), visibility: 'private', config });
+    await writeObject({ objectPath: `archive/${docA}/public/approved.txt`, buffer: Buffer.from('pub A'), visibility: 'public', config });
+    await writeObject({ objectPath: `archive/${docB}/original/original.pdf`, buffer: Buffer.from('%PDF-1.4 B'), visibility: 'private', config });
+
+    const purged = await purgeDocumentStorage({ documentId: docA, storagePrefix: `archive/${docA}`, config });
+    assert.equal(purged.deletedPrivateCount, 2);
+    assert.equal(purged.deletedPublicCount, 1);
+    assert.equal(purged.totalDeleted, 3);
+
+    const remainingA = await listObjectsByPrefix({ prefix: `archive/${docA}/`, visibility: 'private', config });
+    const remainingB = await listObjectsByPrefix({ prefix: `archive/${docB}/`, visibility: 'private', config });
+    assert.equal(remainingA.length, 0);
+    assert.equal(remainingB.length, 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

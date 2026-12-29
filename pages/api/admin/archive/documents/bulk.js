@@ -7,6 +7,7 @@ import {
   updateDocumentRecord,
 } from '../../../../../lib/ask-fred/db.js';
 import { executeProcessingJob, saveDocumentReview } from '../../../../../lib/ask-fred/pipeline.js';
+import { purgeDocumentStorage } from '../../../../../lib/ask-fred/storage.js';
 
 export const maxDuration = 300;
 
@@ -65,8 +66,12 @@ export default async function handler(req, res) {
         } else if (!existing.document.is_duplicate) {
           results.push({ id: docId, ok: false, error: 'Skipped: not a duplicate row.' });
         } else {
+          const storage = await purgeDocumentStorage({
+            documentId: docId,
+            storagePrefix: existing.document.storage_prefix,
+          });
           await deleteDocumentRecord(docId);
-          results.push({ id: docId, ok: true });
+          results.push({ id: docId, ok: true, storageDeleted: storage.totalDeleted });
         }
       } else if (action === 'delete_unpublished') {
         const existing = await getDocumentById(docId);
@@ -75,8 +80,12 @@ export default async function handler(req, res) {
         } else if (existing.document.publication_status === 'published') {
           results.push({ id: docId, ok: false, error: 'Skipped: unpublish before deleting.' });
         } else {
+          const storage = await purgeDocumentStorage({
+            documentId: docId,
+            storagePrefix: existing.document.storage_prefix,
+          });
           await deleteDocumentRecord(docId);
-          results.push({ id: docId, ok: true });
+          results.push({ id: docId, ok: true, storageDeleted: storage.totalDeleted });
         }
       } else {
         results.push({ id: docId, ok: false, error: `Unsupported bulk action: ${action}` });

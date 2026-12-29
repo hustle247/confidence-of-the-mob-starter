@@ -5,7 +5,7 @@ import {
   getDocumentById,
 } from '../../../../../lib/ask-fred/db.js';
 import { saveDocumentReview } from '../../../../../lib/ask-fred/pipeline.js';
-import { createSignedReadUrl } from '../../../../../lib/ask-fred/storage.js';
+import { createSignedReadUrl, purgeDocumentStorage } from '../../../../../lib/ask-fred/storage.js';
 
 export default async function handler(req, res) {
   const session = requireAdmin(req, res);
@@ -85,7 +85,11 @@ export default async function handler(req, res) {
           error: 'Unpublish the document first before removing its database record.',
         });
       }
-      // Deletes DB metadata row only; never deletes immutable originals in cloud storage
+      // Purge private + public storage files (original, OCR, pages, etc.) for unpublished accidental uploads
+      const storagePurge = await purgeDocumentStorage({
+        documentId: id,
+        storagePrefix: existing.document.storage_prefix,
+      });
       await deleteDocumentRecord(id);
       await appendAuditLog({
         actor_email: session.email,
@@ -95,9 +99,11 @@ export default async function handler(req, res) {
         details: {
           original_filename: existing.document.original_filename,
           was_duplicate: Boolean(existing.document.is_duplicate),
+          storage_files_deleted: storagePurge.totalDeleted,
+          storage_bytes_freed: storagePurge.freedBytes,
         },
       });
-      return res.status(200).json({ ok: true, id });
+      return res.status(200).json({ ok: true, id, storagePurge });
     }
 
     res.setHeader('Allow', ['GET', 'PATCH', 'DELETE']);

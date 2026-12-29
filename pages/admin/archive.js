@@ -158,11 +158,12 @@ export default function AdminArchivePage() {
       if (res.ok) {
         const results = data.results || [];
         const okCount = results.filter((r) => r.ok).length;
+        const storageFilesDeleted = results.reduce((sum, r) => sum + (Number(r.storageDeleted) || 0), 0);
         const firstErr = results.find((r) => !r.ok)?.error;
         setStatusMessage(
-          `Action "${action.replace(/_/g, ' ')}" completed for ${okCount}/${targetIds.length} document(s).${
-            firstErr ? ` First error: ${firstErr}` : ''
-          }`
+          `Action "${action.replace(/_/g, ' ')}" completed for ${okCount}/${targetIds.length} document(s)${
+            storageFilesDeleted > 0 ? ` (${storageFilesDeleted} storage file(s) purged)` : ''
+          }.${firstErr ? ` First error: ${firstErr}` : ''}`
         );
         setSelectedIds([]);
         await refreshAll();
@@ -452,13 +453,13 @@ export default function AdminArchivePage() {
                       type="button"
                       disabled={bulkBusy}
                       onClick={() => {
-                        if (window.confirm(`Delete ${selectedIds.length} unpublished/failed database record(s)? (Original files in cloud storage are never deleted.)`)) {
+                        if (window.confirm(`Permanently delete ${selectedIds.length} unpublished document(s) and ALL their stored files (original scans + OCR files) from cloud storage? This cannot be undone.`)) {
                           runBulkAction('delete_unpublished');
                         }
                       }}
                       className="px-3 py-1.5 text-xs font-type uppercase border border-stamp/70 text-stamp rounded hover:bg-stamp/15 cursor-pointer disabled:opacity-40"
                     >
-                      Delete Selected (Unpublished)
+                      Delete Selected &amp; Storage Files
                     </button>
                     <button
                       type="button"
