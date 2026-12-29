@@ -378,7 +378,16 @@ export default function AskFred() {
                   }}
                 />
               ) : (
-                <AskFredChat onSwitchToSearch={() => selectResearchMode('search_box')} />
+                <AskFredChat
+                  onSwitchToSearch={() => selectResearchMode('search_box')}
+                  onQuotaUpdated={(quota) => {
+                    setReaderAuth((prev) =>
+                      prev.user
+                        ? { ...prev, user: { ...prev.user, ...quota } }
+                        : prev
+                    );
+                  }}
+                />
               )
             ) : (
               <SearchTheBoxPanel />

@@ -146,6 +146,20 @@ export default async function handler(req, res) {
       console.warn('[Public Ask Fred] Conversation log skipped:', logErr.message);
     }
 
+    let quota = null;
+    if (activeEmail && !isAdmin) {
+      const dailyLimit =
+        entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
+      if (dailyLimit != null && dailyLimit > 0) {
+        const usedToday = await countVisitorQuestionsToday(visitorHash, config);
+        quota = {
+          dailyLimit,
+          usedToday,
+          remainingToday: Math.max(0, dailyLimit - usedToday),
+        };
+      }
+    }
+
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
       conversationId: savedTurn?.conversationId || conversationId || null,
@@ -156,6 +170,7 @@ export default async function handler(req, res) {
       insufficientEvidence: result.insufficientEvidence,
       suggestedFollowUps: buildFollowUpSuggestions(result.citations, result.insufficientEvidence),
       validation: result.validation,
+      quota,
       meta: {
         model: result.meta.model,
         latencyMs: result.meta.latencyMs,

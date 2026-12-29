@@ -23,7 +23,7 @@ import {
   resolveGroundingChunk,
 } from '../lib/ask-fred/retrieval.js';
 import { searchTheBox } from '../lib/ask-fred/search-box.js';
-import { getArchiveCacheEpoch, getUsageSummary } from '../lib/ask-fred/usage.js';
+import { getArchiveCacheEpoch, getStartOfDayIso, getUsageSummary } from '../lib/ask-fred/usage.js';
 
 function createTempPhase2Config(extraEnv = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ask-fred-p2-'));
@@ -470,4 +470,22 @@ test('Multi-page grounding resolves verified page numbers across metadata, title
   assert.equal(boundaryValidated.citations[0].page_number, 2);
   assert.equal(boundaryValidated.citations[0].page_verified, true);
   assert.equal(boundaryValidated.citations[0].internal_url, `/archive/document/${docId}?page=2`);
+});
+
+test('Daily question limit resets at midnight America/New_York across EST and EDT', () => {
+  // Winter (EST = UTC-5): 2026-01-15 03:30 UTC is still 2026-01-14 22:30 EST -> midnight is 2026-01-14T05:00:00.000Z
+  assert.equal(
+    getStartOfDayIso('America/New_York', new Date('2026-01-15T03:30:00.000Z')),
+    '2026-01-14T05:00:00.000Z'
+  );
+  // Winter after midnight EST: 2026-01-15 05:01 UTC is 2026-01-15 00:01 EST -> midnight is 2026-01-15T05:00:00.000Z
+  assert.equal(
+    getStartOfDayIso('America/New_York', new Date('2026-01-15T05:01:00.000Z')),
+    '2026-01-15T05:00:00.000Z'
+  );
+  // Summer (EDT = UTC-4): 2026-07-15 04:30 UTC is 2026-07-15 00:30 EDT -> midnight is 2026-07-15T04:00:00.000Z
+  assert.equal(
+    getStartOfDayIso('America/New_York', new Date('2026-07-15T04:30:00.000Z')),
+    '2026-07-15T04:00:00.000Z'
+  );
 });

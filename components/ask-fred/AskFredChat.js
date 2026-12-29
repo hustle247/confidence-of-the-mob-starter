@@ -17,7 +17,7 @@ function formatClassification(val = '') {
   return String(val || 'original_archive_document').replace(/_/g, ' ');
 }
 
-export default function AskFredChat({ onSwitchToSearch }) {
+export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(null);
   const [input, setInput] = useState('');
@@ -103,11 +103,18 @@ export default function AskFredChat({ onSwitchToSearch }) {
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 429 && (data.reason === 'account_daily_limit' || data.reason === 'rate_limited')) {
+          onQuotaUpdated?.({ remainingToday: 0 });
+        }
         setErrorBanner({
           message: data.error || 'Unable to process your question right now.',
           showFallback: Boolean(data.fallbackModeAvailable),
         });
         return;
+      }
+
+      if (data.quota) {
+        onQuotaUpdated?.(data.quota);
       }
 
       if (data.conversationId) {
