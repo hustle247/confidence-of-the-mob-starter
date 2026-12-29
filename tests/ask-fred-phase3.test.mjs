@@ -10,6 +10,7 @@ import { getDashboardOverview } from '../lib/ask-fred/db.js';
 import { rebuildEntireSearchIndex } from '../lib/ask-fred/file-search.js';
 import { signLocalStorageToken } from '../lib/ask-fred/storage.js';
 import askFredHandler from '../pages/api/ask-fred.js';
+import readerConversationsHandler from '../pages/api/ask-fred/conversations.js';
 import publicPresetsHandler from '../pages/api/ask-fred/presets.js';
 import readerAuthHandler from '../pages/api/ask-fred/auth.js';
 import adminConversationsHandler from '../pages/api/admin/archive/conversations.js';
@@ -448,6 +449,29 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     const afterUnpubPresetsRes = createMockRes();
     await publicPresetsHandler({ method: 'GET', headers: {} }, afterUnpubPresetsRes);
     assert.equal(afterUnpubPresetsRes.body.presets.length, 0, 'Preset citing unpublished doc must hide immediately');
+
+    // 8. Reader's own saved conversations API: 401 when unauthenticated, returns Maria's sessions with citations, and supports archiving own session
+    const unauthConvRes = createMockRes();
+    await readerConversationsHandler({ method: 'GET', headers: {}, query: {} }, unauthConvRes);
+    assert.equal(unauthConvRes.statusCode, 401);
+
+    const mariaConvRes = createMockRes();
+    await readerConversationsHandler(
+      { method: 'GET', headers: { cookie: readerCookie }, query: {} },
+      mariaConvRes
+    );
+    assert.equal(mariaConvRes.statusCode, 200);
+    assert.ok(mariaConvRes.body.conversations.length >= 1);
+    assert.ok(mariaConvRes.body.conversations[0].messages.length >= 2);
+
+    const firstConvId = mariaConvRes.body.conversations[0].id;
+    const delConvRes = createMockRes();
+    await readerConversationsHandler(
+      { method: 'DELETE', headers: { cookie: readerCookie }, query: { id: firstConvId } },
+      delConvRes
+    );
+    assert.equal(delConvRes.statusCode, 200);
+    assert.equal(delConvRes.body.ok, true);
   } finally {
     process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
     fs.rmSync(tmpDir, { recursive: true, force: true });

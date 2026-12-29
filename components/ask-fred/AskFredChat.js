@@ -12,6 +12,8 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(null);
   const [starterPresets, setStarterPresets] = useState([]);
+  const [pastConversations, setPastConversations] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
@@ -31,7 +33,18 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
     container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
   };
 
-  // Load approved, enabled Preset Questions (unapproved presets are hidden from readers)
+  const loadPastConversations = () => {
+    fetch('/api/ask-fred/conversations?limit=20')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.conversations)) {
+          setPastConversations(data.conversations);
+        }
+      })
+      .catch(() => {});
+  };
+
+  // Load approved, enabled Preset Questions & user's own saved conversations
   useEffect(() => {
     fetch('/api/ask-fred/presets')
       .then((r) => (r.ok ? r.json() : null))
@@ -41,6 +54,7 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
         }
       })
       .catch(() => {});
+    loadPastConversations();
   }, []);
 
   // Restore active conversation when returning from a cited document page
@@ -123,6 +137,7 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
       requestAnimationFrame(() => {
         scrollChatPanelToElement(latestMessageRef.current);
       });
+      loadPastConversations();
     };
 
     try {
@@ -276,8 +291,44 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
     setConversationId(null);
     setErrorBanner(null);
     setInput('');
+    setShowHistory(false);
     try {
       window.sessionStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {}
+  };
+
+  const handleLoadPastConversation = (conv) => {
+    setConversationId(conv.id);
+    setMessages(
+      (conv.messages || []).map((m) => ({
+        id: m.id,
+        messageId: m.messageId || (m.role === 'assistant' ? m.id : null),
+        role: m.role,
+        content: m.content || '',
+        citations: m.citations || [],
+        insufficientEvidence: Boolean(m.insufficientEvidence),
+        suggestedFollowUps: [],
+      }))
+    );
+    setErrorBanner(null);
+    setShowHistory(false);
+    requestAnimationFrame(() => {
+      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  };
+
+  const handleArchiveConversation = async (e, convId) => {
+    e.stopPropagation();
+    try {
+      const res = await fetch(`/api/ask-fred/conversations?id=${encodeURIComponent(convId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setPastConversations((prev) => prev.filter((c) => c.id !== convId));
+        if (conversationId === convId) {
+          handleReset();
+        }
+      }
     } catch {}
   };
 
@@ -319,6 +370,19 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
             <span>ASK FRED · ARCHIVAL RESEARCH ASSISTANT</span>
           </div>
           <div className="flex items-center gap-3">
+            {pastConversations.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                className={`font-type text-[0.66rem] tracking-[0.12em] uppercase px-2.5 py-1 rounded border transition cursor-pointer ${
+                  showHistory
+                    ? 'bg-stamp border-stamp text-white'
+                    : 'bg-ink border-rule text-paper-dim hover:text-text hover:border-paper-dim'
+                }`}
+              >
+                Past Conversations ({pastConversations.length})
+              </button>
+            )}
             {messages.length > 0 && (
               <button
                 type="button"
@@ -330,6 +394,55 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
             )}
           </div>
         </div>
+
+        {/* Saved Past Conversations Drawer (user's own history only) */}
+        {showHistory && pastConversations.length > 0 && (
+          <div className="bg-ink border-b border-rule px-5 py-3.5 space-y-2 max-h-60 overflow-y-auto">
+            <div className="flex items-center justify-between text-[0.64rem] font-type uppercase text-text-dim">
+              <span>Your Saved Research Sessions (click to resume)</span>
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                className="hover:text-text cursor-pointer"
+              >
+                Close ×
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {pastConversations.map((conv) => (
+                <div
+                  key={conv.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleLoadPastConversation(conv)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') handleLoadPastConversation(conv);
+                  }}
+                  className={`flex items-center justify-between gap-3 px-3 py-2 rounded border text-left transition cursor-pointer ${
+                    conv.id === conversationId
+                      ? 'bg-ink-2 border-stamp text-text'
+                      : 'bg-ink-2/60 border-rule hover:border-paper-dim text-paper-dim hover:text-text'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold truncate">{conv.title}</div>
+                    <div className="font-type text-[0.62rem] text-text-dim">
+                      {new Date(conv.updated_at).toLocaleDateString()} · {Math.ceil((conv.message_count || 2) / 2)} Q&amp;A turn(s)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Remove saved conversation"
+                    onClick={(e) => handleArchiveConversation(e, conv.id)}
+                    className="px-1.5 py-0.5 text-xs text-text-dim hover:text-stamp cursor-pointer shrink-0"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Messages */}
         <div
