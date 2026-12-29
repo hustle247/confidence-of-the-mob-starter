@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { getAdminSessionFromRequest } from '../../lib/ask-fred/auth.js';
 import { detectBookReference, loadPrivateBookCorpus } from '../../lib/ask-fred/book-knowledge.js';
 import { getAskFredConfig } from '../../lib/ask-fred/config.js';
@@ -104,20 +105,19 @@ export default async function handler(req, res) {
     const visitorHash = hashVisitorIdentifier(visitorId);
     const allowSynthetic = config.providerMode === 'mock';
 
-    // Single parallel prefetch — eliminates 8+ redundant sequential Supabase round-trips
+    // Kick off heavy corpus loads in parallel WITHOUT blocking Gemini startup
     const startOfDayIso = getStartOfDayIso('America/New_York');
-    const [entitlement, preloadedPresets, preloadedCorpus, preloadedTodayEvents, preloadedBookCorpus] =
-      await Promise.all([
-        activeEmail && !isAdmin
-          ? getReaderEntitlementByEmail(activeEmail, config).catch(() => null)
-          : Promise.resolve(null),
-        listPresetQuestions(config).catch(() => []),
-        listApprovedPublishedCorpus({ allowSynthetic }, config),
-        listUsageEventsSince(startOfDayIso, config).catch(() => []),
-        loadPrivateBookCorpus({ allowSynthetic }, config).catch(() => []),
-      ]);
+    const corpusPromise = listApprovedPublishedCorpus({ allowSynthetic }, config);
+    const bookCorpusPromise = loadPrivateBookCorpus({ allowSynthetic }, config).catch(() => []);
 
-    const bookReference = detectBookReference(promptText, preloadedBookCorpus);
+    // Fast lightweight metadata prefetch (entitlement, presets, today's usage events)
+    const [entitlement, preloadedPresets, preloadedTodayEvents] = await Promise.all([
+      activeEmail && !isAdmin
+        ? getReaderEntitlementByEmail(activeEmail, config).catch(() => null)
+        : Promise.resolve(null),
+      listPresetQuestions(config).catch(() => []),
+      listUsageEventsSince(startOfDayIso, config).catch(() => []),
+    ]);
 
     const usedTodayBefore = countVisitorQuestionsInEvents(preloadedTodayEvents, visitorHash);
     const dailyLimit =
@@ -126,24 +126,79 @@ export default async function handler(req, res) {
         : null;
 
     // 1. Check pre-approved Preset Questions FIRST (instant, $0 AI cost, does NOT count toward daily quota)
-    const matchedPreset = await findMatchingApprovedPreset(
-      promptText,
-      { allowSynthetic, preloadedPresets, preloadedCorpus },
-      config
+    // Only await corpusPromise early if a preset question text actually matches
+    const normalizedPrompt = promptText.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const possiblePresetMatch = preloadedPresets.some(
+      (p) =>
+        p.is_enabled &&
+        p.status === 'approved' &&
+        String(p.question || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim() === normalizedPrompt
     );
 
+    const matchedPreset = possiblePresetMatch
+      ? await findMatchingApprovedPreset(
+          promptText,
+          { allowSynthetic, preloadedPresets, preloadedCorpus: await corpusPromise },
+          config
+        )
+      : null;
+
     if (matchedPreset) {
+      const preloadedBookCorpus = await bookCorpusPromise;
+      const bookReference = detectBookReference(promptText, preloadedBookCorpus);
       const presetCitations = Array.isArray(matchedPreset.citations) ? matchedPreset.citations : [];
       const presetFollowUps =
         Array.isArray(matchedPreset.suggested_follow_ups) && matchedPreset.suggested_follow_ups.length > 0
           ? matchedPreset.suggested_follow_ups
           : buildFollowUpSuggestions(presetCitations, false);
 
-      let savedTurn = null;
+      const isExistingConv = Boolean(
+        conversationId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(conversationId))
+      );
+      const resolvedConvId = isExistingConv ? String(conversationId) : crypto.randomUUID();
+      const resolvedMsgId = crypto.randomUUID();
+
+      const quota =
+        dailyLimit != null && dailyLimit > 0
+          ? {
+              dailyLimit,
+              usedToday: usedTodayBefore,
+              remainingToday: Math.max(0, dailyLimit - usedTodayBefore),
+            }
+          : null;
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({
+        conversationId: resolvedConvId,
+        messageId: resolvedMsgId,
+        reply: matchedPreset.answer,
+        answer: matchedPreset.answer,
+        citations: presetCitations,
+        insufficientEvidence: false,
+        suggestedFollowUps: presetFollowUps,
+        bookReference,
+        isPreset: true,
+        validation: { valid: true, quotesChecked: 0, unverifiedQuotes: [], droppedSourcesCount: 0 },
+        quota,
+        meta: {
+          model: 'preset_approved',
+          latencyMs: 5,
+          cached: true,
+          isPreset: true,
+        },
+      });
+
+      // Persist preset turn AFTER sending the response
       try {
-        savedTurn = await recordConversationTurn(
+        await recordConversationTurn(
           {
-            conversationId,
+            conversationId: isExistingConv ? resolvedConvId : null,
+            createConversationId: isExistingConv ? null : resolvedConvId,
+            assistantMessageId: resolvedMsgId,
             visitorHash,
             userId: entitlement?.user_id || readerSession?.userId || null,
             userEmail: activeEmail,
@@ -170,36 +225,7 @@ export default async function handler(req, res) {
       } catch (logErr) {
         console.warn('[Public Ask Fred] Preset log skipped:', logErr.message);
       }
-
-      const quota =
-        dailyLimit != null && dailyLimit > 0
-          ? {
-              dailyLimit,
-              usedToday: usedTodayBefore,
-              remainingToday: Math.max(0, dailyLimit - usedTodayBefore),
-            }
-          : null;
-
-      res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({
-        conversationId: savedTurn?.conversationId || conversationId || null,
-        messageId: savedTurn?.assistantMessageId || null,
-        reply: matchedPreset.answer,
-        answer: matchedPreset.answer,
-        citations: presetCitations,
-        insufficientEvidence: false,
-        suggestedFollowUps: presetFollowUps,
-        bookReference,
-        isPreset: true,
-        validation: { valid: true, quotesChecked: 0, unverifiedQuotes: [], droppedSourcesCount: 0 },
-        quota,
-        meta: {
-          model: 'preset_approved',
-          latencyMs: 5,
-          cached: true,
-          isPreset: true,
-        },
-      });
+      return;
     }
 
     // 2. Per-account free-tier daily question limit (applies only to live Gemini calls)
@@ -211,8 +237,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // 3. Optional SSE streaming for live Gemini generation
-    let onDelta = null;
+    // 3. Optional SSE status channel — NEVER emit unverified answer text before full check passes
     if (wantsStream && typeof res.write === 'function') {
       sseStarted = true;
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -220,7 +245,7 @@ export default async function handler(req, res) {
       res.setHeader('Connection', 'keep-alive');
       res.setHeader('X-Accel-Buffering', 'no');
       if (typeof res.flushHeaders === 'function') res.flushHeaders();
-      onDelta = (piece) => writeSseEvent(res, 'delta', { text: piece });
+      writeSseEvent(res, 'status', { message: "Searching Fred's documents…" });
     }
 
     const result = await askFredResearch({
@@ -231,9 +256,10 @@ export default async function handler(req, res) {
       visitorId,
       isAdmin,
       allowSynthetic,
-      preloadedCorpus,
+      preloadedCorpusPromise: corpusPromise,
       preloadedTodayEvents,
-      onDelta,
+      onDelta: null,
+      deferUsageRecord: true,
       config,
     });
 
@@ -249,6 +275,9 @@ export default async function handler(req, res) {
       }
       return res.status(result.statusCode || 400).json(errPayload);
     }
+
+    const preloadedBookCorpus = await bookCorpusPromise;
+    const bookReference = detectBookReference(promptText, preloadedBookCorpus);
 
     // When the public digitized archive doesn't cover the topic yet, but the private book DOES,
     // replace the generic refusal with a clear, non-contradictory bridge to the book.
@@ -267,38 +296,12 @@ export default async function handler(req, res) {
         }
       : null;
 
-    // Best-effort persistence of prompt, answer, user email/profile, and verified citations
-    let savedTurn = null;
-    try {
-      savedTurn = await recordConversationTurn(
-        {
-          conversationId,
-          visitorHash,
-          userId: entitlement?.user_id || readerSession?.userId || null,
-          userEmail: activeEmail,
-          userName: entitlement?.full_name || readerSession?.name || null,
-          interestReason: entitlement?.interest_reason || readerSession?.reason || null,
-          userQuestion: promptText,
-          assistantAnswer: displayAnswer,
-          citations: result.citations,
-          modelUsed: result.meta?.model || null,
-          insufficientEvidence: Boolean(result.insufficientEvidence),
-          latencyMs: result.meta?.latencyMs ?? null,
-          inputTokens: result.meta?.inputTokens || 0,
-          outputTokens: result.meta?.outputTokens || 0,
-          estimatedCostUsd: result.meta?.estimatedCostUsd || 0,
-          validationSummary: {
-            ...(result.validation || {}),
-            provider: result.meta?.provider || null,
-            source: isAdmin ? 'admin_preview' : 'public_ask_fred',
-            book_mentioned: Boolean(bookReference?.mentioned),
-          },
-        },
-        config
-      );
-    } catch (logErr) {
-      console.warn('[Public Ask Fred] Conversation log skipped:', logErr.message);
-    }
+    // Pre-generate IDs so the response can be sent BEFORE database writes run
+    const isExistingConv = Boolean(
+      conversationId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(conversationId))
+    );
+    const resolvedConvId = isExistingConv ? String(conversationId) : crypto.randomUUID();
+    const resolvedMsgId = crypto.randomUUID();
 
     // Compute updated quota in memory (avoids an extra Supabase round-trip)
     const usedTodayAfter = result.cached ? usedTodayBefore : usedTodayBefore + 1;
@@ -312,8 +315,8 @@ export default async function handler(req, res) {
         : null;
 
     const finalPayload = {
-      conversationId: savedTurn?.conversationId || conversationId || null,
-      messageId: savedTurn?.assistantMessageId || null,
+      conversationId: resolvedConvId,
+      messageId: resolvedMsgId,
       reply: displayAnswer,
       answer: displayAnswer,
       citations: result.citations,
@@ -329,13 +332,57 @@ export default async function handler(req, res) {
       },
     };
 
+    // Send verified answer to reader FIRST, then persist usage & conversation to DB
     if (sseStarted) {
       writeSseEvent(res, 'final', finalPayload);
-      return res.end();
+      res.end();
+    } else {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(finalPayload);
     }
 
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json(finalPayload);
+    const persistUsageFn =
+      typeof result.persistUsage === 'function' ? result.persistUsage : () => Promise.resolve();
+    const persistTurnFn = () =>
+      recordConversationTurn(
+        {
+          conversationId: isExistingConv ? resolvedConvId : null,
+          createConversationId: isExistingConv ? null : resolvedConvId,
+          assistantMessageId: resolvedMsgId,
+          visitorHash,
+          userId: entitlement?.user_id || readerSession?.userId || null,
+          userEmail: activeEmail,
+          userName: entitlement?.full_name || readerSession?.name || null,
+          interestReason: entitlement?.interest_reason || readerSession?.reason || null,
+          userQuestion: promptText,
+          assistantAnswer: displayAnswer,
+          citations: result.citations,
+          modelUsed: result.meta?.model || null,
+          insufficientEvidence: Boolean(result.insufficientEvidence),
+          latencyMs: result.meta?.latencyMs ?? null,
+          inputTokens: result.meta?.inputTokens || 0,
+          outputTokens: (result.meta?.outputTokens || 0) + (result.meta?.thinkingTokens || 0),
+          estimatedCostUsd: result.meta?.estimatedCostUsd || 0,
+          validationSummary: {
+            ...(result.validation || {}),
+            provider: result.meta?.provider || null,
+            source: isAdmin ? 'admin_preview' : 'public_ask_fred',
+            book_mentioned: Boolean(bookReference?.mentioned),
+          },
+        },
+        config
+      ).catch((logErr) => {
+        console.warn('[Public Ask Fred] Conversation log skipped:', logErr.message);
+      });
+
+    if (config.providers.useSupabase) {
+      await Promise.all([persistUsageFn(), persistTurnFn()]);
+    } else {
+      // Avoid read-modify-write race on local mock db.json
+      await persistUsageFn();
+      await persistTurnFn();
+    }
+    return;
   } catch (err) {
     console.error('[Public Ask Fred Error]', err);
     const errPayload = {

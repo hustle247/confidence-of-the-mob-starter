@@ -509,3 +509,80 @@ test('buildStandardThinkingConfig uses thinkingLevel only (never thinkingBudget)
     { thinkingLevel: 'low' }
   );
 });
+
+test('Quote verifier handles multiple short quotes without bridging gaps, audits short quotes, and rejects made-up curly, multi-line, and unclosed quotes', () => {
+  const docId = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+  const pageId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+  const approvedCorpus = [
+    {
+      document: {
+        id: docId,
+        display_title: 'Telegram to Attorney General Robert F. Kennedy',
+        document_date_raw: '1961-04-13',
+        source_classification: 'personal_correspondence',
+        document_type: 'personal_letter',
+        publication_status: 'published',
+        review_status: 'approved',
+        access_level: 'public',
+      },
+      pages: [
+        {
+          id: pageId,
+          document_id: docId,
+          page_number: 1,
+          is_published: true,
+          approved_transcription:
+            'WESTERN UNION TELEGRAM 1961 APR 13 TO ROBERT J KENNEDY ATTORNEY GENERAL. A SERIOUS DEVELOPMENT HAS ARISEN IN THE BERNARD GOLDFINE CASE MAKING IT IMPERATIVE THAT I CONFER PERSONALLY.',
+        },
+      ],
+    },
+  ];
+  const chunks = [
+    {
+      documentId: docId,
+      pageNumber: 1,
+      pageId,
+      text: approvedCorpus[0].pages[0].approved_transcription,
+    },
+  ];
+
+  // 1. Two separate short quotes across newlines must NOT bridge the gap between them
+  const twoShort = validateCitationsAndQuotes({
+    answerText:
+      'Addressed as "Robert J. Kennedy", Attorney General.\n\nHe warned of a "serious development" and also mentioned "off-the-record" talks.',
+    retrievedChunks: chunks,
+    approvedCorpus,
+  });
+  assert.equal(twoShort.valid, true);
+  assert.equal(twoShort.unverifiedQuotes.length, 0);
+  assert.equal(twoShort.skippedShortQuotesCount, 3);
+  assert.equal(twoShort.skippedShortQuotesNotInSourceCount, 2); // "Robert J. Kennedy" has a period not in "ROBERT J KENNEDY" & "off-the-record" not in text
+
+  // 2. Made-up curly quote MUST FAIL
+  const fakeCurly = validateCitationsAndQuotes({
+    answerText: 'Pastore wrote “I demand an immediate federal indictment of everyone in Boston.”',
+    retrievedChunks: chunks,
+    approvedCorpus,
+  });
+  assert.equal(fakeCurly.valid, false);
+  assert.equal(fakeCurly.unverifiedQuotes.length, 1);
+
+  // 3. Made-up quote that spans lines MUST FAIL
+  const fakeMultiLine = validateCitationsAndQuotes({
+    answerText: 'Pastore wrote "I demand an immediate federal\nindictment of everyone in Boston today."',
+    retrievedChunks: chunks,
+    approvedCorpus,
+  });
+  assert.equal(fakeMultiLine.valid, false);
+  assert.equal(fakeMultiLine.unverifiedQuotes.length, 1);
+
+  // 4. Made-up quote missing a closing mark MUST FAIL
+  const fakeUnclosed = validateCitationsAndQuotes({
+    answerText: 'Pastore wrote "I demand an immediate federal indictment of everyone in Boston right now',
+    retrievedChunks: chunks,
+    approvedCorpus,
+  });
+  assert.equal(fakeUnclosed.valid, false);
+  assert.equal(fakeUnclosed.unclosedQuotesCount, 1);
+  assert.equal(fakeUnclosed.unverifiedQuotes.length, 1);
+});

@@ -185,31 +185,8 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
               continue;
             }
 
-            if (eventName === 'delta' && payload?.text) {
-              streamedText += payload.text;
-              if (!streamBubbleAdded) {
-                streamBubbleAdded = true;
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: streamingId,
-                    role: 'assistant',
-                    content: streamedText,
-                    citations: [],
-                    suggestedFollowUps: [],
-                    streaming: true,
-                    question: q,
-                  },
-                ]);
-                requestAnimationFrame(() => {
-                  scrollChatPanelToElement(latestMessageRef.current);
-                });
-              } else {
-                setMessages((prev) =>
-                  prev.map((m) => (m.id === streamingId ? { ...m, content: streamedText } : m))
-                );
-              }
-            } else if (eventName === 'final') {
+            // Never display unverified delta text before the full citation & quote check passes
+            if (eventName === 'final') {
               finalizeAssistant(payload);
             } else if (eventName === 'error') {
               if (streamBubbleAdded) {
@@ -641,7 +618,7 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
           {loading && (
             <div className="flex justify-start">
               <div className="bg-ink border border-rule rounded-[4px] px-4 py-3 font-type text-xs text-paper-dim flex items-center gap-2">
-                <span>Searching approved archive records &amp; verifying citations</span>
+                <span>Searching Fred&apos;s documents…</span>
                 <span className="terminal-cursor" aria-hidden="true" />
               </div>
             </div>
