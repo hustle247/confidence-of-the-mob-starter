@@ -489,3 +489,18 @@ test('Daily question limit resets at midnight America/New_York across EST and ED
     '2026-07-15T04:00:00.000Z'
   );
 });
+
+test('buildStandardThinkingConfig uses thinkingLevel only (never thinkingBudget) and respects GEMINI_THINKING_LEVEL', async () => {
+  const { buildStandardThinkingConfig } = await import('../lib/ask-fred/retrieval.js');
+
+  const lowCfg = buildStandardThinkingConfig({ gemini: { thinkingLevel: 'low' } });
+  assert.deepEqual(lowCfg, { thinkingLevel: 'low' });
+  assert.equal('thinkingBudget' in lowCfg, false);
+
+  const medCfg = buildStandardThinkingConfig({ gemini: { thinkingLevel: 'medium' } });
+  assert.deepEqual(medCfg, { thinkingLevel: 'medium' });
+  assert.equal('thinkingBudget' in medCfg, false);
+
+  assert.equal(buildStandardThinkingConfig({ gemini: { thinkingLevel: 'default' } }), undefined);
+  assert.equal(buildStandardThinkingConfig({ gemini: { thinkingLevel: 'off' } }), undefined);
+});
