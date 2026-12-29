@@ -4,6 +4,7 @@ import AdminLoginGate from '../../components/admin/AdminLoginGate';
 import ArchiveConversationsPanel from '../../components/admin/ArchiveConversationsPanel';
 import ArchiveIndexPanel from '../../components/admin/ArchiveIndexPanel';
 import ArchiveOverviewStats from '../../components/admin/ArchiveOverviewStats';
+import ArchivePresetsPanel from '../../components/admin/ArchivePresetsPanel';
 import ArchiveUploadPanel from '../../components/admin/ArchiveUploadPanel';
 import DocumentReviewModal from '../../components/admin/DocumentReviewModal';
 import { DOCUMENT_TYPES } from '../../lib/ask-fred/constants';
@@ -282,6 +283,7 @@ export default function AdminArchivePage() {
               { id: 'upload', label: 'Upload Documents' },
               { id: 'jobs', label: `Processing Queue (${jobs.length})` },
               { id: 'index', label: 'AI Search Index & Cost' },
+              { id: 'presets', label: 'Preset Questions' },
               { id: 'logs', label: 'Questions & Logs' },
             ].map((tab) => (
               <button
@@ -314,7 +316,10 @@ export default function AdminArchivePage() {
           {/* TAB 4: AI SEARCH INDEX & RETRIEVAL LAB */}
           {activeTab === 'index' && <ArchiveIndexPanel onIndexChanged={refreshAll} />}
 
-          {/* TAB 5: VISITOR QUESTIONS & AI OUTPUT LOGS */}
+          {/* TAB 5: PRE-APPROVED PRESET QUESTIONS */}
+          {activeTab === 'presets' && <ArchivePresetsPanel />}
+
+          {/* TAB 6: VISITOR QUESTIONS & AI OUTPUT LOGS */}
           {activeTab === 'logs' && <ArchiveConversationsPanel />}
 
           {/* TAB 2: DOCUMENTS TABLE */}

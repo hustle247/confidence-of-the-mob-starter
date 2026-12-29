@@ -6,6 +6,7 @@ import SafeMarkdown from '../ask-fred/SafeMarkdown';
 const REASON_LABELS = Object.fromEntries(READER_INTEREST_REASONS.map((r) => [r.value, r.label]));
 
 function sourceLabel(source) {
+  if (source === 'preset') return 'Preset ($0)';
   if (source === 'admin_lab') return 'Admin Lab';
   if (source === 'admin_preview') return 'Admin Preview';
   if (source === 'public_search_box') return 'Reader';
@@ -116,8 +117,9 @@ export default function ArchiveConversationsPanel() {
           aria-label="Filter logs by research mode"
           className="bg-ink border border-rule rounded px-3 py-2 text-xs font-type text-text"
         >
-          <option value="all">All Activity (Mode A + B)</option>
+          <option value="all">All Activity (Mode A + B + Presets)</option>
           <option value="ask_fred">Mode A · Ask Fred Only</option>
+          <option value="preset">Preset Answers Only ($0)</option>
           <option value="search_box">Mode B · Search the Box Only</option>
         </select>
         <label className="inline-flex items-center gap-2 text-xs font-type text-paper-dim cursor-pointer">
@@ -164,6 +166,7 @@ export default function ArchiveConversationsPanel() {
         <div className="space-y-4">
           {logs.map((entry) => {
             const isModeB = entry.entry_type === 'mode_b_search';
+            const isPreset = entry.entry_type === 'preset';
             return (
               <article
                 key={entry.id}
@@ -175,10 +178,12 @@ export default function ArchiveConversationsPanel() {
                       className={`px-2 py-0.5 rounded border uppercase ${
                         isModeB
                           ? 'bg-sky-950/60 text-sky-300 border-sky-700/60'
+                          : isPreset
+                          ? 'bg-purple-950/60 text-purple-300 border-purple-700/60'
                           : 'bg-paper/15 text-paper border-paper-dim/50'
                       }`}
                     >
-                      {isModeB ? 'Mode B · Search' : 'Mode A · Ask Fred'}
+                      {isModeB ? 'Mode B · Search' : isPreset ? 'Preset · $0' : 'Mode A · Ask Fred'}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded border uppercase ${

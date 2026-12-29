@@ -10,8 +10,11 @@ import { getDashboardOverview } from '../lib/ask-fred/db.js';
 import { rebuildEntireSearchIndex } from '../lib/ask-fred/file-search.js';
 import { signLocalStorageToken } from '../lib/ask-fred/storage.js';
 import askFredHandler from '../pages/api/ask-fred.js';
+import publicPresetsHandler from '../pages/api/ask-fred/presets.js';
 import readerAuthHandler from '../pages/api/ask-fred/auth.js';
 import adminConversationsHandler from '../pages/api/admin/archive/conversations.js';
+import adminPresetsHandler from '../pages/api/admin/archive/presets.js';
+import { saveDocumentReview } from '../lib/ask-fred/pipeline.js';
 import searchHandler from '../pages/api/archive/search.js';
 import docViewerHandler from '../pages/api/archive/document/[id].js';
 import publicFileHandler from '../pages/api/archive/file.js';
@@ -350,6 +353,101 @@ test('Phase 3 Public APIs enforce preview flag, block private docs/paths, and se
     assert.equal(updatePwRes.body.authenticated, true);
     assert.equal(updatePwRes.body.user.tier, 'free_user');
     assert.notEqual(updatePwRes.body.user.isAdmin, true);
+
+    // 7. Preset Questions: hidden until approved, instant $0 match ignoring case/punctuation,
+    //    does NOT consume daily quota, logged as "Preset", and hidden immediately when cited doc unpublished
+    const emptyPresetsRes = createMockRes();
+    await publicPresetsHandler({ method: 'GET', headers: {} }, emptyPresetsRes);
+    assert.equal(emptyPresetsRes.statusCode, 200);
+    assert.equal(emptyPresetsRes.body.presets.length, 0, 'Unapproved presets must stay hidden');
+
+    const adminCookieHeader = `${cfg.auth.sessionCookieName}=${adminToken}`;
+    const adminListPresetsRes = createMockRes();
+    await adminPresetsHandler(
+      { method: 'GET', headers: { cookie: adminCookieHeader } },
+      adminListPresetsRes
+    );
+    assert.equal(adminListPresetsRes.statusCode, 200);
+    assert.equal(adminListPresetsRes.body.presets.length, 6);
+
+    const maverickPreset = adminListPresetsRes.body.presets.find((p) =>
+      p.question.includes('Maverick Square')
+    );
+    assert.ok(maverickPreset);
+
+    // Generate draft, then approve it
+    const genDraftRes = createMockRes();
+    await adminPresetsHandler(
+      {
+        method: 'POST',
+        headers: { cookie: adminCookieHeader },
+        body: { action: 'generate_draft', id: maverickPreset.id },
+      },
+      genDraftRes
+    );
+    assert.equal(genDraftRes.statusCode, 200);
+    assert.equal(genDraftRes.body.preset.status, 'draft');
+    assert.ok(genDraftRes.body.preset.citations.length >= 1);
+
+    const approvePresetRes = createMockRes();
+    await adminPresetsHandler(
+      {
+        method: 'PATCH',
+        headers: { cookie: adminCookieHeader },
+        body: { id: maverickPreset.id, status: 'approved' },
+      },
+      approvePresetRes
+    );
+    assert.equal(approvePresetRes.statusCode, 200);
+    assert.equal(approvePresetRes.body.preset.status, 'approved');
+
+    // Public presets now exposes ONLY the 1 approved preset
+    const pubPresetsRes = createMockRes();
+    await publicPresetsHandler({ method: 'GET', headers: {} }, pubPresetsRes);
+    assert.equal(pubPresetsRes.body.presets.length, 1);
+
+    // Reader asks the same question with different case & punctuation -> instant preset hit, $0 cost, quota unchanged
+    const quotaBefore = askRes.body.quota?.usedToday ?? 1;
+    const presetAskRes = createMockRes();
+    await askFredHandler(
+      {
+        method: 'POST',
+        headers: { cookie: readerCookie },
+        body: { question: '  which documents mention maverick square?! ' },
+      },
+      presetAskRes
+    );
+    assert.equal(presetAskRes.statusCode, 200);
+    assert.equal(presetAskRes.body.isPreset, true);
+    assert.equal(presetAskRes.body.quota.usedToday, quotaBefore, 'Preset must not consume daily quota');
+    assert.ok(presetAskRes.body.conversationId);
+    assert.ok(presetAskRes.body.messageId);
+
+    // Logged in Questions & Logs as "Preset" with $0 cost
+    const presetLogsRes = createMockRes();
+    await adminConversationsHandler(
+      {
+        method: 'GET',
+        headers: { cookie: adminCookieHeader },
+        query: { mode: 'preset' },
+      },
+      presetLogsRes
+    );
+    assert.equal(presetLogsRes.statusCode, 200);
+    assert.equal(presetLogsRes.body.logs.length, 1);
+    assert.equal(presetLogsRes.body.logs[0].entry_type, 'preset');
+    assert.equal(presetLogsRes.body.logs[0].estimated_cost_usd, 0);
+
+    // Unpublishing the cited document marks the preset needs_refresh & hides it from readers immediately
+    await saveDocumentReview({
+      documentId: APPROVED_DOC_ID,
+      actorEmail: 'admin@confidenceofthemob.com',
+      action: 'unpublish',
+      config: getAskFredConfig(),
+    });
+    const afterUnpubPresetsRes = createMockRes();
+    await publicPresetsHandler({ method: 'GET', headers: {} }, afterUnpubPresetsRes);
+    assert.equal(afterUnpubPresetsRes.body.presets.length, 0, 'Preset citing unpublished doc must hide immediately');
   } finally {
     process.env.ASK_FRED_PUBLIC_PREVIEW_ENABLED = 'false';
     fs.rmSync(tmpDir, { recursive: true, force: true });

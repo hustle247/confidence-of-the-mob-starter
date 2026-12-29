@@ -4,6 +4,7 @@ import {
   getReaderEntitlementByEmail,
   recordConversationTurn,
 } from '../../lib/ask-fred/db.js';
+import { findMatchingApprovedPreset } from '../../lib/ask-fred/presets.js';
 import { getReaderSessionFromRequest } from '../../lib/ask-fred/reader-auth.js';
 import { askFredResearch } from '../../lib/ask-fred/retrieval.js';
 import { countVisitorQuestionsToday, hashVisitorIdentifier } from '../../lib/ask-fred/usage.js';
@@ -73,7 +74,7 @@ export default async function handler(req, res) {
     const visitorId = activeEmail || getVisitorIdentifier(req);
     const visitorHash = hashVisitorIdentifier(visitorId);
 
-    // Per-account free-tier daily question limit (Stripe-ready entitlement check)
+    // Load reader entitlement once (for profile logging & daily quota)
     let entitlement = null;
     if (activeEmail && !isAdmin) {
       try {
@@ -81,6 +82,97 @@ export default async function handler(req, res) {
       } catch {
         // Non-fatal
       }
+    }
+
+    // 1. Check pre-approved Preset Questions FIRST (instant, $0 AI cost, does NOT count toward daily quota)
+    let matchedPreset = null;
+    try {
+      matchedPreset = await findMatchingApprovedPreset(
+        promptText,
+        { allowSynthetic: config.providerMode === 'mock' },
+        config
+      );
+    } catch (presetErr) {
+      console.warn('[Public Ask Fred] Preset lookup skipped:', presetErr.message);
+    }
+
+    if (matchedPreset) {
+      const presetCitations = Array.isArray(matchedPreset.citations) ? matchedPreset.citations : [];
+      const presetFollowUps =
+        Array.isArray(matchedPreset.suggested_follow_ups) && matchedPreset.suggested_follow_ups.length > 0
+          ? matchedPreset.suggested_follow_ups
+          : buildFollowUpSuggestions(presetCitations, false);
+
+      let savedTurn = null;
+      try {
+        savedTurn = await recordConversationTurn(
+          {
+            conversationId,
+            visitorHash,
+            userId: entitlement?.user_id || readerSession?.userId || null,
+            userEmail: activeEmail,
+            userName: entitlement?.full_name || readerSession?.name || null,
+            interestReason: entitlement?.interest_reason || readerSession?.reason || null,
+            userQuestion: promptText,
+            assistantAnswer: matchedPreset.answer,
+            citations: presetCitations,
+            modelUsed: 'preset_approved',
+            insufficientEvidence: false,
+            latencyMs: 5,
+            inputTokens: 0,
+            outputTokens: 0,
+            estimatedCostUsd: 0,
+            validationSummary: {
+              valid: true,
+              is_preset: true,
+              preset_id: matchedPreset.id,
+              source: 'preset',
+            },
+          },
+          config
+        );
+      } catch (logErr) {
+        console.warn('[Public Ask Fred] Preset log skipped:', logErr.message);
+      }
+
+      // Return current quota UNCHANGED (presets never consume free daily questions)
+      let quota = null;
+      if (activeEmail && !isAdmin) {
+        const dailyLimit =
+          entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
+        if (dailyLimit != null && dailyLimit > 0) {
+          const usedToday = await countVisitorQuestionsToday(visitorHash, config);
+          quota = {
+            dailyLimit,
+            usedToday,
+            remainingToday: Math.max(0, dailyLimit - usedToday),
+          };
+        }
+      }
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({
+        conversationId: savedTurn?.conversationId || conversationId || null,
+        messageId: savedTurn?.assistantMessageId || null,
+        reply: matchedPreset.answer,
+        answer: matchedPreset.answer,
+        citations: presetCitations,
+        insufficientEvidence: false,
+        suggestedFollowUps: presetFollowUps,
+        isPreset: true,
+        validation: { valid: true, quotesChecked: 0, unverifiedQuotes: [], droppedSourcesCount: 0 },
+        quota,
+        meta: {
+          model: 'preset_approved',
+          latencyMs: 5,
+          cached: true,
+          isPreset: true,
+        },
+      });
+    }
+
+    // 2. Per-account free-tier daily question limit (applies only to live Gemini calls)
+    if (activeEmail && !isAdmin) {
       const dailyLimit =
         entitlement?.daily_question_limit ?? config.limits.freeUserQuestionsPerDay;
       if (dailyLimit != null && dailyLimit > 0) {

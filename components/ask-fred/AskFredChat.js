@@ -4,15 +4,6 @@ import SafeMarkdown from './SafeMarkdown';
 
 const CHAT_STORAGE_KEY = 'ask_fred_chat_state_v1';
 
-const STARTER_QUESTIONS = [
-  'Who was Fred G. Pastore?',
-  'What do the records say about East Boston?',
-  'What happened on October 30, 1959?',
-  'Which documents mention Maverick Square?',
-  'What connections exist between people in the archive?',
-  'Which accounts contradict one another?',
-];
-
 function formatClassification(val = '') {
   return String(val || 'original_archive_document').replace(/_/g, ' ');
 }
@@ -20,6 +11,7 @@ function formatClassification(val = '') {
 export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
   const [messages, setMessages] = useState([]);
   const [conversationId, setConversationId] = useState(null);
+  const [starterPresets, setStarterPresets] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
@@ -38,6 +30,18 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
     const targetTop = container.scrollTop + (elRect.top - containerRect.top) - 16;
     container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
   };
+
+  // Load approved, enabled Preset Questions (unapproved presets are hidden from readers)
+  useEffect(() => {
+    fetch('/api/ask-fred/presets')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.presets)) {
+          setStarterPresets(data.presets);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Restore active conversation when returning from a cited document page
   useEffect(() => {
@@ -191,27 +195,27 @@ export default function AskFredChat({ onSwitchToSearch, onQuotaUpdated }) {
 
   return (
     <section aria-label="Ask Fred conversational research" className="space-y-6">
-      {/* Starter questions when conversation is empty */}
-      {messages.length === 0 && (
+      {/* Approved Example Research Questions (hidden if no presets are approved) */}
+      {messages.length === 0 && starterPresets.length > 0 && (
         <div className="bg-ink-2 border border-rule rounded-[6px] p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="font-type text-[0.7rem] tracking-[0.16em] text-paper-dim uppercase">
               Example Research Questions
             </span>
-            <span className="font-type text-[0.66rem] text-text-dim">
-              Answers depend on currently approved &amp; published records
+            <span className="font-type text-[0.66rem] text-emerald-300">
+              Instant pre-approved answers · Do not count toward your daily limit
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {STARTER_QUESTIONS.map((q) => (
+            {starterPresets.map((p) => (
               <button
-                key={q}
+                key={p.id}
                 type="button"
-                onClick={() => submitQuestion(q)}
+                onClick={() => submitQuestion(p.question)}
                 className="text-left px-3.5 py-2.5 rounded-[4px] bg-ink border border-rule hover:border-paper-dim text-paper-dim hover:text-text font-type text-xs transition cursor-pointer"
               >
                 <span className="text-stamp mr-1.5">›</span>
-                {q}
+                {p.question}
               </button>
             ))}
           </div>

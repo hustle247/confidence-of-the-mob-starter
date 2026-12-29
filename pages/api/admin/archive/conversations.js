@@ -36,7 +36,11 @@ function buildLogsCsv(logs = []) {
 
   for (const entry of logs) {
     const modeLabel =
-      entry.entry_type === 'mode_b_search' ? 'Mode B · Search the Box' : 'Mode A · Ask Fred';
+      entry.entry_type === 'mode_b_search'
+        ? 'Mode B · Search the Box'
+        : entry.entry_type === 'preset'
+        ? 'Preset'
+        : 'Mode A · Ask Fred';
     const statusLabel =
       entry.entry_type === 'mode_b_search'
         ? entry.result_count === 0
@@ -95,7 +99,7 @@ export default async function handler(req, res) {
     );
     const search = String(req.query.q || '').trim();
     const onlyInsufficient = req.query.insufficient === 'true';
-    const mode = ['all', 'ask_fred', 'search_box'].includes(String(req.query.mode || 'all'))
+    const mode = ['all', 'ask_fred', 'search_box', 'preset'].includes(String(req.query.mode || 'all'))
       ? String(req.query.mode || 'all')
       : 'all';
 
