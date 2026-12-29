@@ -5,6 +5,10 @@ import {
   DOCUMENT_TYPES,
   SOURCE_CLASSIFICATIONS,
 } from '../../lib/ask-fred/constants';
+import {
+  formatHistoricalDateForPrecision,
+  getHistoricalDateFieldMeta,
+} from '../../lib/ask-fred/date-format';
 
 export default function DocumentReviewModal({ documentId, collections, onCollectionCreated, onClose, onSaved }) {
   const [loading, setLoading] = useState(true);
@@ -38,7 +42,71 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
   const [showNewCollection, setShowNewCollection] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
   const [creatingCollection, setCreatingCollection] = useState(false);
+  const [dateHint, setDateHint] = useState('');
   const savedSnapshotRef = useRef('');
+  const knownDatesRef = useRef({ exact: null, month: null, year: null });
+
+  const rememberDateParts = (val) => {
+    const s = String(val || '').trim();
+    const exactMatch = s.match(/\b(18\d{2}|19\d{2}|20\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/);
+    if (exactMatch) {
+      knownDatesRef.current.exact = exactMatch[0];
+      knownDatesRef.current.month = exactMatch[0].slice(0, 7);
+      knownDatesRef.current.year = exactMatch[0].slice(0, 4);
+      return;
+    }
+    const monthMatch = s.match(/\b(18\d{2}|19\d{2}|20\d{2})-(0[1-9]|1[0-2])\b/);
+    if (monthMatch) {
+      knownDatesRef.current.month = monthMatch[0];
+      knownDatesRef.current.year = monthMatch[0].slice(0, 4);
+      return;
+    }
+    const yearMatch = s.match(/\b(18\d{2}|19\d{2}|20\d{2})\b/);
+    if (yearMatch) {
+      knownDatesRef.current.year = yearMatch[1];
+    }
+  };
+
+  const handleDateRawChange = (val) => {
+    setDateRaw(val);
+    setDateHint('');
+    rememberDateParts(val);
+  };
+
+  const handleDatePrecisionChange = (nextPrecision) => {
+    setDatePrecision(nextPrecision);
+    const sampleText = pagesState
+      .slice(0, 10)
+      .map((p) => p.approved_transcription || p.raw_ocr_text || '')
+      .join('\n');
+
+    const formatted = formatHistoricalDateForPrecision({
+      precision: nextPrecision,
+      currentValue: dateRaw,
+      docDateStart: detail?.document?.document_date_start || null,
+      docDateEnd: detail?.document?.document_date_end || null,
+      bestKnownExact: knownDatesRef.current.exact,
+      bestKnownMonth: knownDatesRef.current.month,
+      bestKnownYear: knownDatesRef.current.year,
+      text: sampleText,
+      filename: detail?.document?.original_filename || '',
+    });
+
+    setDateRaw(formatted.value);
+    rememberDateParts(formatted.value);
+
+    if (formatted.source === 'document') {
+      setDateHint(`Auto-filled "${formatted.value}" from document text.`);
+    } else if (
+      nextPrecision === 'exact' &&
+      formatted.source === 'unchanged' &&
+      !/^\d{4}-\d{2}-\d{2}$/.test(formatted.value)
+    ) {
+      setDateHint('No exact day found in text — enter YYYY-MM-DD manually.');
+    } else {
+      setDateHint('');
+    }
+  };
 
   const buildFormSnapshot = (vals) => JSON.stringify(vals);
 
@@ -88,6 +156,15 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
       setDatePrecision(
         doc.date_precision && doc.date_precision !== 'unknown' ? doc.date_precision : 'exact'
       );
+      setDateHint('');
+      knownDatesRef.current = { exact: null, month: null, year: null };
+      rememberDateParts(doc.document_date_raw || '');
+      if (
+        doc.document_date_start &&
+        !(doc.document_date_start.endsWith('-01-01') && doc.document_date_end?.endsWith('-12-31'))
+      ) {
+        rememberDateParts(doc.document_date_start);
+      }
       setAccessLevel(doc.access_level || 'private');
 
       const meta = Object.keys(doc.approved_metadata || {}).length
@@ -735,20 +812,27 @@ export default function DocumentReviewModal({ documentId, collections, onCollect
                     </select>
                   </div>
                   <div>
-                    <label className="block font-type uppercase text-text-dim mb-1">Historical Date (YYYY-MM-DD)</label>
+                    <label className="block font-type uppercase text-text-dim mb-1">
+                      {getHistoricalDateFieldMeta(datePrecision).label}
+                    </label>
                     <input
                       type="text"
                       value={dateRaw}
-                      onChange={(e) => setDateRaw(e.target.value)}
-                      placeholder="YYYY-MM-DD (e.g. 1961-04-13)"
+                      onChange={(e) => handleDateRawChange(e.target.value)}
+                      placeholder={getHistoricalDateFieldMeta(datePrecision).placeholder}
                       className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
                     />
+                    {dateHint && (
+                      <p className="mt-1 text-[0.68rem] font-type text-emerald-300/90">
+                        {dateHint}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block font-type uppercase text-text-dim mb-1">Date Precision</label>
                     <select
                       value={datePrecision}
-                      onChange={(e) => setDatePrecision(e.target.value)}
+                      onChange={(e) => handleDatePrecisionChange(e.target.value)}
                       className="w-full bg-ink border border-rule rounded px-3 py-2 text-sm text-text"
                     >
                       {DATE_PRECISIONS.map((p) => (

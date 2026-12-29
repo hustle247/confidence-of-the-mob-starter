@@ -426,3 +426,35 @@ test('Visual PDF redaction matches Document AI word_boxes and burns black bars i
   assert.equal(burned.buffer.subarray(0, 5).toString('ascii'), '%PDF-');
   assert.notEqual(burned.buffer.length, rawPdf.length);
 });
+
+test('Changing Date Precision auto-fills exact YYYY-MM-DD from document text and reformats across precisions', async () => {
+  const { formatHistoricalDateForPrecision } = await import('../lib/ask-fred/date-format.js');
+  const sampleText = 'WESTERN UNION TELEGRAM\nBOSTON MASS 1961 APR 13\nMessage sent on April 13, 1961.';
+
+  // Switching from year-only "1961" to exact auto-fills 1961-04-13 from document text
+  const toExact = formatHistoricalDateForPrecision({
+    precision: 'exact',
+    currentValue: '1961',
+    docDateStart: '1961-01-01',
+    docDateEnd: '1961-12-31',
+    text: sampleText,
+  });
+  assert.equal(toExact.value, '1961-04-13');
+  assert.equal(toExact.source, 'document');
+
+  // Switching exact -> month -> year -> decade -> estimated
+  const toMonth = formatHistoricalDateForPrecision({ precision: 'month', currentValue: '1961-04-13', text: sampleText });
+  assert.equal(toMonth.value, '1961-04');
+
+  const toYear = formatHistoricalDateForPrecision({ precision: 'year', currentValue: '1961-04-13', text: sampleText });
+  assert.equal(toYear.value, '1961');
+
+  const toDecade = formatHistoricalDateForPrecision({ precision: 'decade', currentValue: '1961', text: sampleText });
+  assert.equal(toDecade.value, '1960s');
+
+  const toEst = formatHistoricalDateForPrecision({ precision: 'estimated', currentValue: '1961', text: sampleText });
+  assert.equal(toEst.value, 'c. 1961');
+
+  const toUnknown = formatHistoricalDateForPrecision({ precision: 'unknown', currentValue: '1961', text: sampleText });
+  assert.equal(toUnknown.value, '');
+});
