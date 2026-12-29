@@ -503,4 +503,9 @@ test('buildStandardThinkingConfig uses thinkingLevel only (never thinkingBudget)
 
   assert.equal(buildStandardThinkingConfig({ gemini: { thinkingLevel: 'default' } }), undefined);
   assert.equal(buildStandardThinkingConfig({ gemini: { thinkingLevel: 'off' } }), undefined);
+  // minimal is disallowed for gemini-3.8-flash and coerces safely to low
+  assert.deepEqual(
+    buildStandardThinkingConfig({ gemini: { modelFlash: 'gemini-3.8-flash', thinkingLevel: 'minimal' } }),
+    { thinkingLevel: 'low' }
+  );
 });
